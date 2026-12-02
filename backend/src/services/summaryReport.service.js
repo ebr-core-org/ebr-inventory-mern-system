@@ -48,11 +48,12 @@ const cellText = (cell) => {
   return value instanceof Date ? '' : String(value ?? '');
 };
 
-// "October 26, 2026" → Date at UTC midnight, or null.
+// "October 26, 2026" → Date at UTC midnight, or null (also for a day that doesn't exist, such as
+// February 30).
 function parseLongDate(text) {
   const match = /([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i.exec(text);
   const month = match ? MONTHS.indexOf(match[1].toLowerCase()) : -1;
-  return month < 0 ? null : new Date(Date.UTC(+match[3], month, +match[2]));
+  return month < 0 ? null : utcDay(+match[3], month, +match[2]);
 }
 
 // Headers of the per-row date of the ending balance. Matched exactly, so an export's
