@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from '../../api/health'
+import { MAX_DRIFT_MS } from '../../utils/limits'
 import './ClockWarning.css'
 
-// Same limit as the server (backend/src/services/clock.service.js).
-const MAX_DRIFT_MS = 2 * 60 * 1000
 const RECHECK_MS = 10 * 60 * 1000
 
 const minutes = (ms) => Math.max(1, Math.round(Math.abs(ms) / 60000))

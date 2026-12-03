@@ -111,4 +111,4 @@ function itemSort(query, defaultSort) {
   return { sort: SORTS[value], collation: NATURAL_ORDER };
 }
 
-module.exports = { NO_BRAND, itemConditions, entryMatch, andFilter, itemSort, startOfToday };
+module.exports = { NO_BRAND, SORTS, itemConditions, entryMatch, andFilter, itemSort, startOfToday };
