@@ -35,6 +35,7 @@ const USERS = [
   { role: 'encoder' },
   { role: 'accounting' },
   { role: 'accounting', permissions: ['viewDailyReport'] },
+  { role: 'sales' },
   { role: 'unknown' },
 ];
 
