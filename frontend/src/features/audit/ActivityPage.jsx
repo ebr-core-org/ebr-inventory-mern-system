@@ -7,6 +7,7 @@ import { getAuditLog } from '../../api/audit'
 import { formatDate, formatNumber, pluralize } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import { permissionShortLabel } from '../../utils/permissions'
+import { applyParamChanges } from '../../utils/params'
 import ActivityFilter from './ActivityFilter'
 import { EMPTY_ACTIVITY_FILTERS, activityChips, countActivityFilters, readActivityFilters } from './activityFilters'
 import searchIcon from '../../assets/icons/search.svg'
@@ -104,15 +105,7 @@ export default function ActivityPage() {
   const updateParams = useCallback(
     (changes) => {
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          // Lists become repeated keys; empty values remove the key.
-          for (const [key, value] of Object.entries(changes)) {
-            next.delete(key)
-            for (const v of [].concat(value || [])) if (v) next.append(key, v)
-          }
-          return next
-        },
+        (prev) => applyParamChanges(prev, changes),
         { replace: true },
       )
     },

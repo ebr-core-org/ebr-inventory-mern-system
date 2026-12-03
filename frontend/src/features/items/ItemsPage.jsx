@@ -36,6 +36,7 @@ import AdjustCountPanel from '../adjust-count/AdjustCountPanel'
 import { useAuth } from '../auth/useAuth'
 import { can } from '../../utils/permissions'
 import { ITEM_SORTS, readSort } from '../../utils/sorts'
+import { applyParamChanges } from '../../utils/params'
 import '../transactions/TransactionsPage.css'
 import './ItemsPage.css'
 
@@ -121,15 +122,7 @@ export default function ItemsPage() {
   const updateParams = useCallback(
     (changes) => {
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          // Lists become repeated keys; empty values remove the key.
-          for (const [key, value] of Object.entries(changes)) {
-            next.delete(key)
-            for (const v of [].concat(value || [])) if (v) next.append(key, v)
-          }
-          return next
-        },
+        (prev) => applyParamChanges(prev, changes),
         { replace: true },
       )
     },
