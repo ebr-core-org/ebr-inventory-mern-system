@@ -1,0 +1,32 @@
+#!/bin/sh
+# Runs the fast tests before every push (a few seconds): the backend unit tests, which include the
+# frontend/backend contract test, and the frontend tests. No database is used. The slower backend
+# integration tests run in CI on every PR.
+#
+# Turn it on once per clone:   git config core.hooksPath .githooks
+# Skip it once (emergencies):  git push --no-verify
+# See TESTING.md.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+failed=""
+
+run() {
+  dir=$1
+  shift
+  if [ ! -d "$root/$dir/node_modules" ]; then
+    echo "pre-push: skipping $dir tests (run npm install in $dir first)"
+    return
+  fi
+  echo "pre-push: $dir: npm $*"
+  (cd "$root/$dir" && npm "$@" --silent) || failed="$failed $dir"
+}
+
+run backend run test:unit
+run frontend test
+
+if [ -n "$failed" ]; then
+  echo ""
+  echo "pre-push: tests failed in:$failed. Fix them before pushing (or git push --no-verify to skip)."
+  exit 1
+fi
+echo "pre-push: all fast tests passed."
