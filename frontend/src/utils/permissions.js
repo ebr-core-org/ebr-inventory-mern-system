@@ -38,6 +38,7 @@ export const ROLE_DEFAULTS = {
   warehouse: ['addTransactions', 'viewDailyReport', 'viewTransactionReport', 'addItems'],
   encoder: ['viewItems', 'addItems'],
   accounting: ['reconcile'],
+  sales: ['viewItems'],
 }
 
 export const permissionsOf = (user) => user.permissions ?? ROLE_DEFAULTS[user.role] ?? []
