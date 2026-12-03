@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../api/auth'
 import { getReservations } from '../../api/transactions'
 import { useLiveUpdates } from '../../hooks/useLiveUpdates'
 import { formatDate, formatNumber, pluralize } from '../../utils/format'
+import { applyParamChanges } from '../../utils/params'
 import ReservationDialogs from './ReservationDialogs'
 import ReservationFilter from './ReservationFilter'
 import { DUE_OPTIONS, EMPTY_RESERVATION_FILTERS, countReservationFilters, reservationChips } from './reservationFilters'
@@ -36,14 +37,7 @@ export default function ReservationsPage() {
   const updateParams = useCallback(
     (changes) => {
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          for (const [key, value] of Object.entries(changes)) {
-            if (value) next.set(key, value)
-            else next.delete(key)
-          }
-          return next
-        },
+        (prev) => applyParamChanges(prev, changes),
         { replace: true },
       )
     },

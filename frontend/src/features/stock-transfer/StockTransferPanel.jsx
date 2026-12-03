@@ -7,7 +7,19 @@ import { getErrorMessage } from '../../api/auth'
 import { createTransfer } from '../../api/transfers'
 import { COST_CENTERS, costCenterLabel } from '../../utils/costCenters'
 import { formatDate, formatNumber, pluralize, todayInputValue } from '../../utils/format'
+import { LINE_LIMIT } from '../../utils/limits'
 import ItemCodePicker from '../add-transaction/ItemCodePicker'
+import {
+  changeSide as sideChanged,
+  emptyLine,
+  filledLinesOf,
+  inQtyChange,
+  isValid,
+  negativeCount,
+  outQtyChange,
+  totals,
+  validateTransfer,
+} from './transferLines'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import checkIcon from '../../assets/icons/check-circle.svg'
 import chevronIcon from '../../assets/icons/chevron-down.svg'
@@ -16,23 +28,6 @@ import plusIcon from '../../assets/icons/plus-muted.svg'
 import '../add-transaction/ReceivingReportPanel.css'
 import './StockTransferPanel.css'
 
-// Same limit as the API (backend models/StockTransfer.js).
-const LINE_LIMIT = 12
-
-let nextLineKey = 1
-// inTouched: Qty in was typed by hand; until then it copies Qty out.
-const emptyLine = () => ({
-  key: nextLineKey++,
-  outQty: '',
-  inQty: '',
-  inTouched: false,
-  fromText: '',
-  fromItem: null,
-  toText: '',
-  toItem: null,
-})
-
-const isQty = (text) => text.trim() !== '' && Number.isInteger(Number(text)) && Number(text) >= 1
 
 const describe = (item) => [item.itemId, item.brand, item.category].filter(Boolean).join(' · ')
 
@@ -59,21 +54,12 @@ export default function StockTransferPanel({ onClose, onSaved }) {
     fromRef.current?.focus()
   }, [])
 
-  const filledLines = lines.filter(
-    (l) => l.outQty.trim() !== '' || l.inQty.trim() !== '' || l.fromText.trim() !== '' || l.toText.trim() !== '',
-  )
-  const totalOut = filledLines.reduce((sum, l) => sum + (Number(l.outQty) || 0), 0)
-  const totalIn = filledLines.reduce((sum, l) => sum + (Number(l.inQty) || 0), 0)
-  const totalsText = `Out ${formatNumber(totalOut)} · In ${formatNumber(totalIn)}`
+  const filledLines = filledLinesOf(lines)
+  const total = totals(lines)
+  const totalsText = `Out ${formatNumber(total.out)} · In ${formatNumber(total.in)}`
   const hasEntries = filledLines.length > 0 || Boolean(reference.trim() || notes.trim())
-  // The From items' balances after this transfer; an item can be on more than one line.
-  const fromAfter = new Map()
-  for (const line of filledLines) {
-    if (!line.fromItem) continue
-    const before = fromAfter.get(line.fromItem._id) ?? line.fromItem.balance
-    fromAfter.set(line.fromItem._id, before - (Number(line.outQty) || 0))
-  }
-  const negativeItems = [...fromAfter.values()].filter((balance) => balance < 0).length
+  // From items that would go below 0 after this transfer.
+  const negativeItems = negativeCount(lines)
 
   function updateLine(key, changes) {
     setLines((list) => list.map((line) => (line.key === key ? { ...line, ...changes } : line)))
@@ -81,63 +67,30 @@ export default function StockTransferPanel({ onClose, onSaved }) {
   }
 
   function setOutQty(line, text) {
-    updateLine(line.key, line.inTouched ? { outQty: text } : { outQty: text, inQty: text })
+    updateLine(line.key, outQtyChange(line, text))
   }
 
-  // Clearing Qty in makes it follow Qty out again.
   function setInQty(line, text) {
-    updateLine(
-      line.key,
-      text.trim() === '' ? { inQty: line.outQty, inTouched: false } : { inQty: text, inTouched: true },
-    )
+    updateLine(line.key, inQtyChange(line, text))
   }
 
   function removeLine(key) {
     setLines((list) => (list.length > 1 ? list.filter((line) => line.key !== key) : [emptyLine()]))
   }
 
-  // A new From or To cost center: items picked for that side belong to the old one.
+  // A new From or To cost center clears that side's items; the other side's swaps them (transferLines.js).
   function changeSide(side, value) {
-    const other = side === 'from' ? to : from
-    if (side === 'from') setFrom(value)
-    else setTo(value)
-    // Picking the other side's cost center swaps them, so From and To never match.
-    if (value === other) {
-      if (side === 'from') setTo(from)
-      else setFrom(to)
-      setLines((list) =>
-        list.map((l) => ({
-          ...l,
-          fromText: l.toText,
-          fromItem: l.toItem,
-          toText: l.fromText,
-          toItem: l.fromItem,
-        })),
-      )
-    } else {
-      const clear = side === 'from' ? { fromText: '', fromItem: null } : { toText: '', toItem: null }
-      setLines((list) => list.map((l) => ({ ...l, ...clear })))
-    }
+    const next = sideChanged({ from, to, lines }, side, value)
+    setFrom(next.from)
+    setTo(next.to)
+    setLines(next.lines)
     setErrors({ lines: {} })
   }
 
   function validate() {
-    const next = { lines: {} }
-    if (!from || !to || from === to) next.sides = 'Pick two different cost centers'
-    if (!date) next.date = 'Pick the transfer date'
-    if (reference.trim() && !/^\d+$/.test(reference.trim())) next.reference = 'Type only the number (e.g. 1234)'
-    for (const line of filledLines) {
-      const lineErrors = []
-      if (!isQty(line.outQty)) lineErrors.push('Qty out: whole number, 1 or more')
-      if (!isQty(line.inQty)) lineErrors.push('Qty in: whole number, 1 or more')
-      if (!line.fromItem)
-        lineErrors.push(line.fromText.trim() ? 'Pick the From item from the list' : 'Pick the From item')
-      if (!line.toItem) lineErrors.push(line.toText.trim() ? 'Pick the To item from the list' : 'Pick the To item')
-      if (lineErrors.length) next.lines[line.key] = lineErrors
-    }
-    if (!filledLines.length) next.noLines = 'Enter at least one item to transfer'
+    const next = validateTransfer({ from, to, date, reference, lines })
     setErrors(next)
-    return !next.sides && !next.date && !next.reference && !next.noLines && !Object.keys(next.lines).length
+    return isValid(next)
   }
 
   function handleSubmit(event) {

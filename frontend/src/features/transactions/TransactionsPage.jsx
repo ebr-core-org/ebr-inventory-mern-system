@@ -19,6 +19,7 @@ import { formatNumber, pluralize } from '../../utils/format'
 import { EMPTY_FILTERS, countActiveFilters, filterChips, readFilters } from '../../utils/filters'
 import { can } from '../../utils/permissions'
 import { TRANSACTION_SORTS, readSort } from '../../utils/sorts'
+import { applyParamChanges } from '../../utils/params'
 import plusIcon from '../../assets/icons/plus.svg'
 import searchIcon from '../../assets/icons/search.svg'
 import './TransactionsPage.css'
@@ -65,15 +66,7 @@ export default function TransactionsPage() {
       // A new page or search shows different items, so drop their "View all" lists.
       setExpandedEntries(new Map())
       setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev)
-          // Lists become repeated keys; empty values remove the key.
-          for (const [key, value] of Object.entries(changes)) {
-            next.delete(key)
-            for (const v of [].concat(value || [])) if (v) next.append(key, v)
-          }
-          return next
-        },
+        (prev) => applyParamChanges(prev, changes),
         { replace: true },
       )
     },

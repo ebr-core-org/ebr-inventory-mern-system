@@ -1,0 +1,217 @@
+import { createRequire } from 'node:module';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, inject } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const ExcelJS = require('exceljs');
+const db = require('../helpers/db');
+const { createUser } = require('../helpers/factories');
+const { as } = require('../helpers/api');
+const Item = require('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction');
+const AuditLog = require('../../src/models/AuditLog');
+const { recalculateItem } = require('../../src/services/balance.service');
+
+beforeAll(() => db.connect(inject('mongoUri')));
+afterAll(() => db.disconnect());
+
+const day = (text) => new Date(`${text}T00:00:00.000Z`);
+
+// One known ledger for item A (balance after each entry on the right):
+//   Nov  1  BALANCE FORWARDED IN 10    10
+//   Nov  5  OUT 3                        7
+//   Nov  6  RESERVE 2                    5
+//   Nov 10  IN 4                         9
+//   Nov 12  ADJUST counted 7             5   (7 counted - 2 reserved; change -4)
+//   Nov 15  OUT 1                        4
+// B has no entries. C is archived and D is in another cost center: neither is in the reports.
+let admin;
+let a;
+let b;
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-28T10:00:00+08:00'));
+  await db.clearDb();
+  admin = await createUser({ role: 'admin', name: 'Ana Admin', costCenters: undefined });
+  let c;
+  let d;
+  [a, b, c, d] = await Item.create([
+    { costCenter: 'servitek', itemId: 'ITM-00001', category: 'TUBES', code: '2.25-17', brand: 'IZUMI' },
+    { costCenter: 'servitek', itemId: 'ITM-00002', category: 'BATTERIES', code: 'NS40', brand: 'BOSCH' },
+    { costCenter: 'servitek', itemId: 'ITM-00003', category: 'TIRES', code: 'OLD', archivedAt: new Date() },
+    { costCenter: 'carlota', itemId: 'ITM-00004', category: 'TIRES', code: 'ELSEWHERE' },
+  ]);
+  await Transaction.create([
+    { item: a._id, date: day('2026-11-01'), type: 'IN', quantity: 10, isBalanceForwarded: true, customerName: 'BALANCE FORWARDED' },
+    { item: a._id, date: day('2026-11-05'), type: 'OUT', quantity: 3, customerName: 'JUAN', createdBy: admin._id },
+    { item: a._id, date: day('2026-11-06'), type: 'RESERVE', quantity: 2 },
+    { item: a._id, date: day('2026-11-10'), type: 'IN', quantity: 4 },
+    { item: a._id, date: day('2026-11-12'), type: 'ADJUST', quantity: 0, countedQuantity: 7 },
+    { item: a._id, date: day('2026-11-15'), type: 'OUT', quantity: 1 },
+    { item: c._id, date: day('2026-11-05'), type: 'IN', quantity: 1 },
+    { item: d._id, date: day('2026-11-05'), type: 'IN', quantity: 1 },
+  ]);
+  for (const item of [a, c, d]) await recalculateItem(item._id);
+});
+afterEach(() => vi.useRealTimers());
+
+const rowOf = (res, item) => res.body.rows.find((row) => row.itemId === item.itemId);
+
+describe('Daily Report', () => {
+  it.each([
+    ['2026-10-31', 0, null], // before anything
+    ['2026-11-01', 10, '2026-11-01'],
+    ['2026-11-06', 5, '2026-11-06'], // the reservation is deducted
+    ['2026-11-12', 5, '2026-11-12'], // the count
+    ['2026-11-20', 4, '2026-11-15'],
+  ])('on %s shows A at %i', async (date, balance, last) => {
+    const res = await as(admin).get(`/api/reports/daily?date=${date}`);
+    expect(res.status).toBe(200);
+    expect(rowOf(res, a)).toMatchObject({ endingBalance: balance, lastTransactionDate: last && day(last).toISOString() });
+    expect(rowOf(res, a)).not.toHaveProperty('beginningBalance');
+  });
+
+  it('lists every active item of the cost center, with 0 for items without entries', async () => {
+    const res = await as(admin).get('/api/reports/daily?date=2026-11-20');
+    expect(res.body.rows.map((row) => row.itemId)).toEqual(['ITM-00001', 'ITM-00002']);
+    expect(rowOf(res, b)).toMatchObject({ endingBalance: 0, lastTransactionDate: null });
+    expect(res.body.preparedBy).toBe('Ana Admin');
+  });
+
+  it('gives the beginning balance for a range: the stock at the end of the day before', async () => {
+    const res = await as(admin).get('/api/reports/daily?from=2026-11-06&to=2026-11-12');
+    expect(rowOf(res, a)).toMatchObject({ beginningBalance: 7, endingBalance: 5 });
+    expect(rowOf(res, b)).toMatchObject({ beginningBalance: 0, endingBalance: 0 });
+  });
+
+  it('counts negative balances', async () => {
+    await Transaction.create({ item: b._id, date: day('2026-11-20'), type: 'OUT', quantity: 2 });
+    await recalculateItem(b._id);
+    const res = await as(admin).get('/api/reports/daily?date=2026-11-20');
+    expect(res.body.negativeCount).toBe(1);
+  });
+
+  it('is for today when no date is given', async () => {
+    const res = await as(admin).get('/api/reports/daily');
+    expect(res.body.to).toBe(day('2026-11-28').toISOString());
+  });
+
+  it('sorts by category', async () => {
+    const res = await as(admin).get('/api/reports/daily?date=2026-11-20&sort=category');
+    expect(res.body.rows.map((row) => row.category)).toEqual(['BATTERIES', 'TUBES']);
+  });
+
+  it.each([
+    ['?date=2026-11-20&sort=price', 'Sort must be category, description or brand'],
+    ['?from=2026-11-20&to=2026-11-10', 'Start date must be on or before end date'],
+    ['?date=2026-02-30', 'Start date is not a valid date'], // one day is used as both start and end
+    ['?from=2026-11-01&to=2026-11-31', 'End date is not a valid date'],
+  ])('refuses %s', async (query, message) => {
+    const res = await as(admin).get(`/api/reports/daily${query}`);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe(message);
+  });
+
+  it('exports an Excel file and logs the export', async () => {
+    const res = await as(admin).get('/api/reports/daily/export?date=2026-11-20').buffer(true).parse(binary);
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toMatch(/EBR_Daily_Report_Servitek_2-7_2026-11-20\.xlsx/);
+    expect(await sheetText(res.body)).toContain('2.25-17');
+    expect(await AuditLog.countDocuments({ action: 'report.export' })).toBe(1);
+  });
+});
+
+describe('Transaction Report', () => {
+  it('totals IN, OUT and count changes for the period, leaving out reservations', async () => {
+    const res = await as(admin).get('/api/reports/transactions?from=2026-11-06&to=2026-11-12');
+    expect(res.status).toBe(200);
+    expect(res.body.rows).toEqual([expect.objectContaining({ itemId: 'ITM-00001', in: 4, out: 0, adjust: -4, endingBalance: 5 })]);
+    expect(res.body.totals).toEqual({ in: 4, out: 0, adjust: -4 });
+  });
+
+  it('does not count the balance forwarded as a movement', async () => {
+    const res = await as(admin).get('/api/reports/transactions?from=2026-11-01&to=2026-11-01');
+    expect(res.body.rows).toEqual([]);
+  });
+
+  it('leaves out items that only had a reservation in the period', async () => {
+    const res = await as(admin).get('/api/reports/transactions?from=2026-11-06&to=2026-11-06');
+    expect(res.body.rows).toEqual([]);
+  });
+
+  it('includes a count that changed nothing', async () => {
+    await Transaction.create({ item: b._id, date: day('2026-11-20'), type: 'ADJUST', quantity: 0, countedQuantity: 0 });
+    await recalculateItem(b._id);
+    const res = await as(admin).get('/api/reports/transactions?from=2026-11-20&to=2026-11-20');
+    expect(res.body.rows).toEqual([expect.objectContaining({ itemId: 'ITM-00002', adjust: 0 })]);
+  });
+
+  it('exports an Excel file', async () => {
+    const res = await as(admin).get('/api/reports/transactions/export?from=2026-11-01&to=2026-11-30').buffer(true).parse(binary);
+    expect(res.headers['content-disposition']).toMatch(/EBR_Transaction_Report_Servitek_2-7_2026-11-01_to_2026-11-30\.xlsx/);
+    expect(await AuditLog.countDocuments({ action: 'report.transactions_export' })).toBe(1);
+  });
+});
+
+describe('Stockcard', () => {
+  it("exports each item's entries for the period with its beginning balance", async () => {
+    const res = await as(admin).get('/api/reports/stockcard/export?from=2026-11-06&to=2026-11-12').buffer(true).parse(binary);
+
+    expect(res.status).toBe(200);
+    expect(res.headers['content-disposition']).toMatch(/EBR_Stockcard_Servitek_2-7_2026-11-06_to_2026-11-12\.xlsx/);
+    const text = await sheetText(res.body);
+    expect(text).toContain('2.25-17');
+    expect(text).not.toContain('NS40'); // no entries in the period
+    const log = await AuditLog.findOne({ action: 'report.stockcard_export' }).lean();
+    expect(log.details).toMatchObject({ count: 1, transactions: 3 });
+  });
+});
+
+describe('Reconcile', () => {
+  it("lists one item's entries in ledger order with who recorded them", async () => {
+    const res = await as(admin).get(`/api/reports/reconcile/${a.id}`);
+    expect(res.status).toBe(200);
+    expect(res.body.transactions.map((t) => [t.type, t.endingBalance])).toEqual([
+      ['IN', 10],
+      ['OUT', 7],
+      ['RESERVE', 5],
+      ['IN', 9],
+      ['ADJUST', 5],
+      ['OUT', 4],
+    ]);
+    expect(res.body.transactions[1].createdBy.name).toBe('Ana Admin');
+  });
+
+  it('limits the entries to a period', async () => {
+    const res = await as(admin).get(`/api/reports/reconcile/${a.id}?from=2026-11-06&to=2026-11-12`);
+    expect(res.body.transactions.map((t) => t.type)).toEqual(['RESERVE', 'IN', 'ADJUST']);
+  });
+
+  it('works for archived items but not for another cost center', async () => {
+    const archived = await Item.findOne({ itemId: 'ITM-00003' });
+    const elsewhere = await Item.findOne({ itemId: 'ITM-00004' });
+    expect((await as(admin).get(`/api/reports/reconcile/${archived.id}`)).status).toBe(200);
+    expect((await as(admin).get(`/api/reports/reconcile/${elsewhere.id}`)).status).toBe(404);
+  });
+
+  it('needs the reconcile permission', async () => {
+    const clerk = await createUser({ permissions: ['viewDailyReport'] });
+    expect((await as(clerk).get(`/api/reports/reconcile/${a.id}`)).status).toBe(403);
+    expect((await as(clerk).get('/api/reports/daily')).status).toBe(200);
+  });
+});
+
+// Collects a binary response body as a Buffer (supertest).
+function binary(res, done) {
+  const chunks = [];
+  res.on('data', (chunk) => chunks.push(chunk));
+  res.on('end', () => done(null, Buffer.concat(chunks)));
+}
+
+// Every cell's text in the workbook, for "does the export contain X" checks.
+async function sheetText(buffer) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer);
+  const parts = [];
+  workbook.eachSheet((sheet) => sheet.eachRow((row) => row.eachCell((cell) => parts.push(String(cell.text)))));
+  return parts.join('\n');
+}

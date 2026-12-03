@@ -289,6 +289,7 @@ async function exportStockcard(req, res) {
 }
 
 module.exports = {
+  DAILY_SORTS,
   dailyReport,
   exportDailyReport,
   transactionReport,

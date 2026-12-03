@@ -16,7 +16,8 @@
     "migrate:cost-centers": "node scripts/migrate-cost-centers.js",
     "migrate:permissions": "node scripts/migrate-permissions.js",
     "redate:balance-forwarded": "node scripts/redate-balance-forwarded.js",
-    "fix:brand-aliases": "node scripts/fix-brand-aliases.js"
+    "fix:brand-aliases": "node scripts/fix-brand-aliases.js",
+    "fix:brr-to-batch-out": "node scripts/convert-brr-to-batch-out.js"
   },
   "keywords": [],
   "type": "commonjs",

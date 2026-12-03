@@ -31,4 +31,4 @@ function can(user, permission) {
   return (user.permissions ?? defaultPermissions(user.role)).includes(permission);
 }
 
-module.exports = { PERMISSION_VALUES, defaultPermissions, isPermission, can };
+module.exports = { PERMISSIONS, PERMISSION_VALUES, ROLE_DEFAULTS, defaultPermissions, isPermission, can };

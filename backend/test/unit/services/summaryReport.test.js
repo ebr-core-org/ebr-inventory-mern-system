@@ -43,10 +43,15 @@ describe('parseLongDate', () => {
     expect(parseLongDate('Sept 5, 2026')).toBeNull();
   });
 
-  // KNOWN BUG, found by this test: unlike parseRowDate, parseLongDate doesn't check the day
-  // exists, so "February 30" rolls over to March 2. Fix test-first: remove `.fails`.
-  it.fails('returns null for a day that does not exist', () => {
-    expect(parseLongDate('February 30, 2026')).toBeNull();
+  it.each(['February 30, 2026', 'April 31, 2026', 'February 29, 2026', 'January 0, 2026'])(
+    'returns null for %j, a day that does not exist',
+    (text) => {
+      expect(parseLongDate(text)).toBeNull();
+    },
+  );
+
+  it('accepts February 29 in a leap year', () => {
+    expect(parseLongDate('February 29, 2028')).toEqual(day('2028-02-29'));
   });
 });
 

@@ -1,0 +1,108 @@
+# Testing
+
+We work test-first: write a test that fails, make it pass with the smallest change, then tidy up. Tests never touch the real databases.
+
+## Quick start
+
+```sh
+git config core.hooksPath .githooks   # once per clone: run the fast tests before every push
+
+cd backend  && npm install && npm test   # all backend tests (~30 s)
+cd frontend && npm install && npm test   # all frontend tests (~5 s)
+```
+
+| Command | Where | What it runs |
+|---|---|---|
+| `npm test` | backend | unit + integration |
+| `npm run test:unit` | backend | unit tests only (about 1 s, no database). Includes the contract test |
+| `npm run test:integration` | backend | the HTTP API against an in-memory MongoDB |
+| `npm run test:watch` | both | re-runs tests as you save |
+| `npm run test:cov` | backend | all tests + coverage (open `backend/coverage/index.html`) |
+| `npm test` | frontend | utils, modules and components in a simulated browser |
+
+Run a single file with `npx vitest run path/to/file.test.js`, or only the tests whose name matches with `-t "part of the name"`.
+
+## The databases are safe
+
+- **Production** (`ebr_inventory`, Render) and **staging** (`ebr_inventory_staging`, your `backend/.env`) are never used by tests.
+- `backend/test/setup/env.js` replaces `MONGO_URI` and the other settings before the app loads, so the values in `.env` are never read.
+- The integration tests start a **throwaway in-memory MongoDB** (`mongodb-memory-server`). It needs no setup and is deleted when the run ends.
+- `backend/test/helpers/db.js` **refuses to connect to anything but localhost**. Always connect through it (`db.connect(inject('mongoUri'))`), never with `mongoose.connect` directly.
+- Frontend tests fake the API with MSW. A request that a test doesn't answer **fails the test**, so nothing can reach a server.
+
+## Where tests go
+
+| Kind | Location | Use it for |
+|---|---|---|
+| Backend unit | `backend/test/unit/**` (mirrors `src/`) | Pure logic: parsers, the ledger walk (`walkLedger`), permissions, Excel helpers |
+| Backend integration | `backend/test/integration/*.test.js` | A feature over HTTP: request → database → response, with real transactions |
+| Contract | `backend/test/unit/contract.test.js` | Rules that exist in both apps (permissions, cost centers, sorts, item IDs, limits) |
+| Frontend | next to the file: `src/**/X.test.js(x)` | Utils and modules (`*.test.js`), screens (`*.test.jsx`) |
+
+### Backend integration test pattern
+
+```js
+import { createRequire } from 'node:module';
+import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
+
+const require = createRequire(import.meta.url);
+const db = require('../helpers/db');
+const { createUser } = require('../helpers/factories');
+const { as } = require('../helpers/api');
+
+beforeAll(() => db.connect(inject('mongoUri')));
+afterAll(() => db.disconnect());
+beforeEach(() => db.clearDb());
+
+it('saves an IN', async () => {
+  const clerk = await createUser({ permissions: ['addTransactions'] }); // servitek by default
+  const res = await as(clerk).post('/api/transactions', { /* ... */ });
+  expect(res.status).toBe(201);
+});
+```
+
+- `as(user, costCenter)` signs requests in as `user`. The optional cost center is sent as `X-Cost-Center`.
+- `createUser({ role: 'admin', costCenters: undefined })` makes an admin.
+- To fix "today", use `vi.useFakeTimers({ toFake: ['Date'] })` and `vi.setSystemTime(...)`. Tests run in Manila time.
+
+### Frontend component test pattern
+
+```jsx
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { http, HttpResponse } from 'msw'
+import { server } from '../../../test/server'
+
+server.use(http.get('/api/items/search', () => HttpResponse.json({ items: [] })))
+render(<MyComponent />)
+await userEvent.setup().click(screen.getByRole('button', { name: 'Save' }))
+```
+
+Find elements the way a user would: by role, label or text, not by CSS class.
+
+## The red-green loop
+
+1. **Red.** Write a test for the behaviour you want, or for the bug you're fixing. Run it and watch it fail for the right reason.
+2. **Green.** Make the smallest change that passes it.
+3. **Refactor.** Clean up while all tests stay green.
+
+When changing code that has no tests yet, first write tests that pin down what it does **today** (characterization tests). Then change it.
+
+**Check that a new test bites:** break the code on purpose (flip a condition, drop a line), confirm the test goes red, and undo the break. Several tests in this repo were strengthened this way.
+
+For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the run green. When the bug is fixed, the test starts "unexpectedly passing": remove `.fails` then.
+
+## Before you push
+
+- The **pre-push hook** runs the backend unit tests and the frontend tests, which takes a few seconds. If they fail, the push stops. `git push --no-verify` skips the hook in an emergency; CI still runs everything.
+- **CI** (GitHub Actions, `.github/workflows/test.yml`) runs on every PR and push to `staging` or `main`:
+  - backend: all tests with coverage
+  - frontend: lint, tests, build
+
+## Branches and releases
+
+- The flow is **feature → `staging` → `main`**. PRs into `main` must come from `staging` (`enforce-staging.yml`).
+- Feature PRs into `staging` may be **squash** merged. **`staging` ↔ `main` PRs use "Create a merge commit"**, never squash: squashing loses the shared history and causes conflicts on the next sync.
+- Never delete `develop` or `staging`.
+- Production on Render runs `main` and is deployed by hand. **Take a `mongodump` before deploying** any release that changes `backend/src`.
+- Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first). Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.js` is an example.

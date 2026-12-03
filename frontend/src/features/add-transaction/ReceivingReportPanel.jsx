@@ -12,12 +12,11 @@ import closeIcon from '../../assets/icons/close.svg'
 import plusIcon from '../../assets/icons/plus-muted.svg'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
+import { LINE_LIMIT, UNITS } from '../../utils/limits'
 import './ReceivingReportPanel.css'
 
-// Same limits as the paper slip and the API (backend models/ReceivingReport.js).
-const LINE_LIMIT = 12
+// Lines shown when the slip opens; LINE_LIMIT and UNITS match the paper slip and the API (utils/limits.js).
 const START_LINES = 3
-const UNITS = ['pcs', 'sets', 'pairs', 'boxes', 'rolls']
 
 let nextLineKey = 1
 const emptyLine = () => ({ key: nextLineKey++, qty: '', unit: 'pcs', codeText: '', item: null })

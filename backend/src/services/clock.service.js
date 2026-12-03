@@ -40,4 +40,4 @@ function clockStatus() {
   return { ...last, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
-module.exports = { startClockCheck, clockStatus };
+module.exports = { MAX_DRIFT_MS, startClockCheck, clockStatus };
