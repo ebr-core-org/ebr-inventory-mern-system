@@ -103,6 +103,6 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
 
 - The flow is **feature → `staging` → `main`**. PRs into `main` must come from `staging` (`enforce-staging.yml`).
 - Feature PRs into `staging` may be **squash** merged. **`staging` ↔ `main` PRs use "Create a merge commit"**, never squash: squashing loses the shared history and causes conflicts on the next sync.
-- Never delete `develop` or `staging`.
+- Never delete `staging` or `main`. Delete feature branches once their PR is merged.
 - Production on Render runs `main` and is deployed by hand. **Take a `mongodump` before deploying** any release that changes `backend/src`.
 - Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first). Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.js` is an example.
