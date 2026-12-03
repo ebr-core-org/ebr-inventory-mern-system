@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../api/auth'
 import { createTransfer } from '../../api/transfers'
 import { COST_CENTERS, costCenterLabel } from '../../utils/costCenters'
 import { formatDate, formatNumber, pluralize, todayInputValue } from '../../utils/format'
+import { LINE_LIMIT } from '../../utils/limits'
 import ItemCodePicker from '../add-transaction/ItemCodePicker'
 import {
   changeSide as sideChanged,
@@ -27,8 +28,6 @@ import plusIcon from '../../assets/icons/plus-muted.svg'
 import '../add-transaction/ReceivingReportPanel.css'
 import './StockTransferPanel.css'
 
-// Same limit as the API (backend models/StockTransfer.js).
-const LINE_LIMIT = 12
 
 const describe = (item) => [item.itemId, item.brand, item.category].filter(Boolean).join(' · ')
 
