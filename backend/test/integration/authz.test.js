@@ -6,7 +6,9 @@ const request = require('supertest');
 const app = require('../../src/app');
 const db = require('../helpers/db');
 const { createUser, authCookie } = require('../helpers/factories');
+const { as } = require('../helpers/api');
 const Item = require('../../src/models/Item');
+const User = require('../../src/models/User');
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
@@ -141,6 +143,53 @@ describe('permissions', () => {
     for (const path of ['/api/items', '/api/transactions', '/api/users', '/api/reports/daily', '/api/dashboard']) {
       const res = await request(app).get(path);
       expect(res.status, path).toBe(401);
+    }
+  });
+});
+
+describe('the sales role', () => {
+  // Created the way an admin does it, with the role's default permissions.
+  async function createSales() {
+    const admin = await createUser({ role: 'admin', costCenters: undefined });
+    const res = await as(admin).post('/api/users', {
+      userId: 'sally',
+      name: 'Sally Sales',
+      password: 'password123',
+      role: 'sales',
+      costCenters: ['servitek'],
+    });
+    expect(res.status).toBe(201);
+    return User.findOne({ userId: 'sally' });
+  }
+
+  it('sees items and their balances, without transaction details', async () => {
+    await Item.updateMany({}, { balance: 7, transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date() });
+    const sales = await createSales();
+    expect([...sales.permissions]).toEqual(['viewItems']);
+
+    const res = await listItems(sales);
+    expect(res.status).toBe(200);
+    expect(codes(res)).toEqual(['SERVITEK ITEM']);
+    expect(res.body.items[0].balance).toBe(7);
+    for (const field of ['transactionCount', 'lastTransactionDate', 'lastTransactionType']) {
+      expect(res.body.items[0]).not.toHaveProperty(field);
+    }
+  });
+
+  it("can't change items or open anything else", async () => {
+    const sales = await createSales();
+    const item = await Item.findOne({ costCenter: 'servitek' });
+    const fields = { category: 'TUBES', code: 'CHANGED' };
+    expect((await as(sales).post('/api/items', fields)).status).toBe(403);
+    expect((await as(sales).patch(`/api/items/${item._id}`, fields)).status).toBe(403);
+    for (const path of [
+      '/api/transactions',
+      `/api/items/${item._id}/transactions`,
+      '/api/reports/daily',
+      '/api/reports/transactions',
+      '/api/users',
+    ]) {
+      expect((await as(sales).get(path)).status, path).toBe(403);
     }
   });
 });

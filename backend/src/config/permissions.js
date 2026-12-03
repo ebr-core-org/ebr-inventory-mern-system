@@ -18,6 +18,7 @@ const ROLE_DEFAULTS = {
   warehouse: ['addTransactions', 'viewDailyReport', 'viewTransactionReport', 'addItems'],
   encoder: ['viewItems', 'addItems'],
   accounting: ['reconcile'],
+  sales: ['viewItems'],
 };
 
 const defaultPermissions = (role) => [...(ROLE_DEFAULTS[role] ?? [])];

@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { can, defaultPermissions, isPermission } = require('../../../src/config/permissions');
+const { can, defaultPermissions, isPermission, PERMISSION_VALUES } = require('../../../src/config/permissions');
 const {
   userCostCenters,
   costCenterFileName,
@@ -26,6 +26,10 @@ describe('can', () => {
     expect(can({ role: 'warehouse' }, 'addTransactions')).toBe(true);
     expect(can({ role: 'accounting' }, 'reconcile')).toBe(true);
     expect(can({ role: 'accounting' }, 'addItems')).toBe(false);
+  });
+
+  it('lets sales view items and nothing else by default', () => {
+    expect(PERMISSION_VALUES.filter((p) => can({ role: 'sales' }, p))).toEqual(['viewItems']);
   });
 
   it('treats an empty list as no permissions, not as the defaults', () => {

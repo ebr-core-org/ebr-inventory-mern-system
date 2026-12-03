@@ -152,6 +152,7 @@ export default function CreateUserPage() {
             <option value="warehouse">Warehouse: transactions</option>
             <option value="encoder">Encoder: items</option>
             <option value="accounting">Accounting: reconcile</option>
+            <option value="sales">Sales: view items and balances</option>
             <option value="admin">Admin: everything</option>
           </select>
         </div>
