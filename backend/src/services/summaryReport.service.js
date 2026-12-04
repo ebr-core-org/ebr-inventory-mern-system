@@ -443,8 +443,9 @@ async function buildReconcileReport(item, transactions, { from = null, to = null
 // Builds the Stockcard .xlsx: each item in `items` (in that order) as its own block —
 //   <item ID · description · brand · type / design · category>
 //   BEGINNING BALANCE                       <balance when `from` starts>
-//   <each entry in the period, ledger order: quantity under IN, OUT, RESERVE or ADJ, running balance>
-//   ENDING BALANCE       <IN> <OUT> <RES> <ADJ>   <balance at the end of `to`>
+//   <each entry in the period, ledger order: quantity under IN, OUT or RESERVE, running balance>
+//   ENDING BALANCE       <IN> <OUT> <RES>   <balance at the end of `to`>
+// A physical count has no quantity column: its row shows the count and the balance after it.
 // transactionsByItem: item _id (string) → its entries in the period, oldest first.
 // beginningByItem: item _id (string) → balance at the end of the day before `from` (missing: 0).
 async function buildStockcard(items, transactionsByItem, beginningByItem, from, to, { costCenterName, preparedBy } = {}) {
@@ -457,10 +458,7 @@ async function buildStockcard(items, transactionsByItem, beginningByItem, from, 
     { header: 'IN', key: 'in', width: 10 },
     { header: 'OUT', key: 'out', width: 10 },
     { header: 'RESERVE', key: 'reserve', width: 10 },
-    { header: 'ADJ', key: 'adjust', width: 10 },
     { header: 'CUSTOMER', key: 'customerName', width: 28 },
-    { header: 'NOTES', key: 'notes', width: 36 },
-    { header: 'RECORDED BY', key: 'recordedBy', width: 22 },
     { header: 'BALANCE', key: 'balance', width: 14 },
   ];
   const entryCount = [...transactionsByItem.values()].reduce((sum, list) => sum + list.length, 0);
@@ -491,21 +489,19 @@ async function buildStockcard(items, transactionsByItem, beginningByItem, from, 
     const beginningRow = sheet.addRow({ date: from, type: 'BEGINNING BALANCE', balance: beginning });
     beginningRow.font = { italic: true, color: MUTED };
 
-    const totals = { in: 0, out: 0, reserve: 0, adjust: 0 };
+    const totals = { in: 0, out: 0, reserve: 0 };
     let balance = beginning;
     for (const t of entries) {
       const typeKey = t.type.toLowerCase();
-      const amount = entryAmount(t);
-      totals[typeKey] += amount;
+      const hasColumn = t.type !== 'ADJUST';
+      if (hasColumn) totals[typeKey] += t.quantity;
       balance = t.endingBalance;
       sheet.addRow({
         // ExcelJS writes Dates in UTC, which is how calendar days are stored.
         date: t.date,
         type: entryTypeText(t),
-        [typeKey]: amount,
+        ...(hasColumn && { [typeKey]: t.quantity }),
         customerName: t.customerName || '',
-        notes: t.notes || '',
-        recordedBy: t.createdBy?.name ?? '',
         balance: t.endingBalance,
       });
     }
