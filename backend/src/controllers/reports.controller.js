@@ -237,8 +237,8 @@ async function exportReconcileReport(req, res) {
 }
 
 // The active items in the cost center with entries from `from` to `to` (both days included): those
-// entries in ledger order, who recorded each, and each item's balance when `from` starts (the end of
-// the day before). Items with no entries in the period are left out.
+// entries in ledger order, and each item's balance when `from` starts (the end of the day before).
+// Items with no entries in the period are left out.
 async function stockcardRows(costCenter, from, to) {
   const allItems = await Item.find({ costCenter, ...ACTIVE })
     .sort({ itemId: 1, _id: 1 })
@@ -253,8 +253,7 @@ async function stockcardRows(costCenter, from, to) {
     balancesBy(itemIds, { $lt: from }),
     Transaction.find({ item: { $in: itemIds }, date: { $gte: from, $lte: to } })
       .sort({ item: 1, ...LEDGER_ORDER })
-      .select('item date type quantity countedQuantity adjustment customerName notes endingBalance isBalanceForwarded createdBy')
-      .populate('createdBy', 'name')
+      .select('item date type quantity countedQuantity customerName endingBalance isBalanceForwarded')
       .lean(),
   ]);
   const transactionsByItem = new Map();

@@ -164,6 +164,20 @@ describe('Stockcard', () => {
     const log = await AuditLog.findOne({ action: 'report.stockcard_export' }).lean();
     expect(log.details).toMatchObject({ count: 1, transactions: 3 });
   });
+
+  it('has only the columns the company uses, and still lists physical counts', async () => {
+    const res = await as(admin).get('/api/reports/stockcard/export?from=2026-11-06&to=2026-11-12').buffer(true).parse(binary);
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(res.body);
+    const rows = [];
+    workbook.getWorksheet('Stockcard').eachRow((row) => rows.push(row.values.slice(1)));
+
+    expect(rows.find((row) => row[0] === 'DATE')).toEqual(['DATE', 'TYPE', 'IN', 'OUT', 'RESERVE', 'CUSTOMER', 'BALANCE']);
+    const count = rows.find((row) => row[1] === 'PHYSICAL COUNT (7)');
+    expect(count[6]).toBe(5);
+    const ending = rows.find((row) => row[1] === 'ENDING BALANCE');
+    expect([ending[2], ending[3], ending[4], ending[6]]).toEqual([4, 0, 2, 5]);
+  });
 });
 
 describe('Reconcile', () => {
