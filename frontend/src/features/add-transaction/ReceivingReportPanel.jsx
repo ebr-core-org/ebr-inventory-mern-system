@@ -13,6 +13,7 @@ import plusIcon from '../../assets/icons/plus-muted.svg'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
 import { LINE_LIMIT, UNITS } from '../../utils/limits'
+import Icon from '../../components/ui/Icon'
 import './ReceivingReportPanel.css'
 
 // Lines shown when the slip opens; LINE_LIMIT and UNITS match the paper slip and the API (utils/limits.js).
@@ -218,7 +219,7 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
 
       {successMessage && (
         <div className="panel-alert panel-alert-success" role="status">
-          <img src={checkIcon} alt="" width="20" height="20" />
+          <Icon src={checkIcon} tone="success" size={20} />
           <p>{successMessage}</p>
         </div>
       )}
@@ -303,7 +304,7 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
                   aria-label={`Remove line ${index + 1}`}
                   title="Remove line"
                 >
-                  <img src={closeIcon} alt="" width="16" height="16" />
+                  <Icon src={closeIcon} size={16} />
                 </button>
               </div>
               {line.item && (
@@ -329,7 +330,7 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
         <div className="brr-lines-footer">
           {lines.length < LINE_LIMIT && (
             <Button variant="ghost" size="sm" onClick={() => setLines((list) => [...list, emptyLine()])}>
-              <img src={plusIcon} alt="" />
+              <Icon src={plusIcon} />
               Add line
             </Button>
           )}

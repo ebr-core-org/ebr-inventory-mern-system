@@ -13,7 +13,7 @@
   transition: background-color 0.15s;
 }
 
-.copy-btn img {
+.copy-btn .icon {
   opacity: 0.8;
   transition: opacity 0.15s;
 }
@@ -22,8 +22,8 @@
   background: var(--color-primary-soft);
 }
 
-.copy-btn:hover img,
-.copy-btn.is-copied img {
+.copy-btn:hover .icon,
+.copy-btn.is-copied .icon {
   opacity: 1;
 }
 

@@ -11,6 +11,7 @@ import ItemFields from './ItemFields'
 import { EMPTY_ITEM_FORM, validateItemForm } from './itemForm'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
+import Icon from '../../components/ui/Icon'
 import './AddItemPanel.css'
 
 // Waits this long after the last keystroke before looking for similar items.
@@ -104,7 +105,7 @@ export default function AddItemPanel({ onClose, onAdded, addedThisSession, initi
             Close
           </Button>
           <Button type="submit" isLoading={isSaving}>
-            {!isSaving && <img src={plusIcon} alt="" />}
+            {!isSaving && <Icon src={plusIcon} tone="current" />}
             Add Item
           </Button>
         </>
@@ -112,7 +113,7 @@ export default function AddItemPanel({ onClose, onAdded, addedThisSession, initi
     >
       {successMessage && (
         <div className="panel-alert panel-alert-success" role="status">
-          <img src={checkIcon} alt="" width="20" height="20" />
+          <Icon src={checkIcon} tone="success" size={20} />
           <p>{successMessage}</p>
         </div>
       )}

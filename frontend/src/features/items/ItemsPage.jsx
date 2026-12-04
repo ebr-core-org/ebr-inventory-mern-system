@@ -37,6 +37,7 @@ import { useAuth } from '../auth/useAuth'
 import { can } from '../../utils/permissions'
 import { ITEM_SORTS, readSort } from '../../utils/sorts'
 import { applyParamChanges } from '../../utils/params'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import './ItemsPage.css'
 
@@ -364,7 +365,7 @@ export default function ItemsPage() {
                   }}
                   aria-pressed={isAdding}
                 >
-                  <img src={plusIcon} alt="" />
+                  <Icon src={plusIcon} tone="current" />
                   Add Item
                 </Button>
               )}
@@ -383,7 +384,7 @@ export default function ItemsPage() {
                   </Button>
                   <input ref={fileInputRef} type="file" accept=".xlsx,.xlsm" hidden onChange={handleFileChosen} />
                   <Button variant="secondary" onClick={() => fileInputRef.current?.click()} isLoading={isImporting}>
-                    {!isImporting && <img src={uploadIcon} alt="" />}
+                    {!isImporting && <Icon src={uploadIcon} />}
                     {isImporting ? 'Importing…' : 'Import Excel'}
                   </Button>
                   {latestImport && (
@@ -396,13 +397,13 @@ export default function ItemsPage() {
                     </Button>
                   )}
                   <Button variant="secondary" onClick={handleExport} isLoading={isExporting}>
-                    {!isExporting && <img src={downloadIcon} alt="" />}
+                    {!isExporting && <Icon src={downloadIcon} />}
                     Export Excel
                   </Button>
                 </>
               )}
               <Button variant="secondary" onClick={handleExportList} isLoading={isExportingList}>
-                {!isExportingList && <img src={downloadIcon} alt="" />}
+                {!isExportingList && <Icon src={downloadIcon} />}
                 Export Item List
               </Button>
             </div>
@@ -422,10 +423,10 @@ export default function ItemsPage() {
         )}
         {notice && (
           <div className="panel-alert panel-alert-success items-notice" role="status">
-            <img src={checkIcon} alt="" width="20" height="20" />
+            <Icon src={checkIcon} tone="success" size={20} />
             <p>{notice}</p>
             <button type="button" className="import-result-close" onClick={() => setNotice('')} aria-label="Dismiss">
-              <img src={closeIcon} alt="" width="20" height="20" />
+              <Icon src={closeIcon} size={20} />
             </button>
           </div>
         )}
@@ -433,7 +434,7 @@ export default function ItemsPage() {
         <div className="toolbar">
           <div className="toolbar-search">
             <label className="search-input">
-              <img src={searchIcon} alt="" width="18" height="18" />
+              <Icon src={searchIcon} tone="faint" />
               <input
                 type="search"
                 placeholder="Search by item ID, description, brand or type"
@@ -824,7 +825,7 @@ function CorrectBalanceTag({ check }) {
   const title = `Correct balance as of ${formatDate(check.on)}${check.byName ? `, checked by ${check.byName}` : ''}. Balance then: ${formatNumber(check.balance)}.`
   return (
     <span className="items-correct-tag" title={title} aria-label={title} role="img">
-      <img src={checkIcon} alt="" width="16" height="16" />
+      <Icon src={checkIcon} tone="success" size={16} />
     </span>
   )
 }
@@ -846,7 +847,7 @@ function ImportResult({ result, onDismiss, onUndo }) {
   return (
     <section className="import-result" role="status">
       <header className="import-result-header">
-        <img src={checkIcon} alt="" width="20" height="20" />
+        <Icon src={checkIcon} tone="success" size={20} />
         <div>
           <p className="import-result-title">
             Imported {pluralize(added, 'new item')} from {fileName}
@@ -863,7 +864,7 @@ function ImportResult({ result, onDismiss, onUndo }) {
           </Button>
         )}
         <button type="button" className="import-result-close" onClick={onDismiss} aria-label="Dismiss import result">
-          <img src={closeIcon} alt="" width="20" height="20" />
+          <Icon src={closeIcon} size={20} />
         </button>
       </header>
 

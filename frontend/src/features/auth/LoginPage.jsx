@@ -7,6 +7,7 @@ import { getErrorMessage } from '../../api/auth'
 import eyeIcon from '../../assets/icons/eye.svg'
 import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import { useAuth } from './useAuth'
+import Icon from '../../components/ui/Icon'
 import './LoginPage.css'
 
 // 75 → "1:15"
@@ -128,7 +129,7 @@ export default function LoginPage() {
                 onClick={() => setShowPassword((s) => !s)}
                 aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
-                <img src={showPassword ? eyeOffIcon : eyeIcon} alt="" width="18" height="18" />
+                <Icon src={showPassword ? eyeOffIcon : eyeIcon} />
               </Button>
             }
           />

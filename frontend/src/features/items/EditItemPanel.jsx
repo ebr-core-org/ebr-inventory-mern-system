@@ -8,6 +8,7 @@ import { formatDate, formatNumber } from '../../utils/format'
 import checkIcon from '../../assets/icons/check-circle.svg'
 import ItemFields from './ItemFields'
 import { validateItemForm } from './itemForm'
+import Icon from '../../components/ui/Icon'
 
 // Admin only. Changing the balance forwarded also moves the item's current balance by
 // the same amount, because the opening entry is re-run through the ledger. The "Correct balance"
@@ -107,7 +108,7 @@ function BalanceCheck({ check, onToggle, isBusy }) {
         <span className="edit-item-check-label">Correct balance</span>
         {check ? (
           <span className="edit-item-check-status">
-            <img src={checkIcon} alt="" width="16" height="16" />
+            <Icon src={checkIcon} tone="success" size={16} />
             {formatDate(check.on)}
             {check.byName && ` · ${check.byName}`} · balance then {formatNumber(check.balance)}
           </span>

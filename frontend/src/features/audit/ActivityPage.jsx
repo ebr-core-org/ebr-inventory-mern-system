@@ -11,6 +11,7 @@ import { applyParamChanges } from '../../utils/params'
 import ActivityFilter from './ActivityFilter'
 import { EMPTY_ACTIVITY_FILTERS, activityChips, countActivityFilters, readActivityFilters } from './activityFilters'
 import searchIcon from '../../assets/icons/search.svg'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import '../items/ItemsPage.css'
 import './ActivityPage.css'
@@ -168,7 +169,7 @@ export default function ActivityPage() {
         <div className="toolbar">
           <div className="toolbar-search">
             <label className="search-input">
-              <img src={searchIcon} alt="" width="18" height="18" />
+              <Icon src={searchIcon} tone="faint" />
               <input
                 type="search"
                 placeholder="Search by item, user or login ID"

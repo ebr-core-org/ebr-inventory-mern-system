@@ -105,7 +105,7 @@
   flex: 1;
 }
 
-.panel-alert > img {
+.panel-alert > .icon {
   flex-shrink: 0;
 }
 

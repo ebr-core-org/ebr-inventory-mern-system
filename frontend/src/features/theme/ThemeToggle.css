@@ -1,0 +1,25 @@
+/* Same size and states as the app bar's other buttons. */
+.theme-toggle {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: var(--radius-md);
+  transition: background-color 0.15s;
+}
+
+/* Not on touch screens, where the hover would stay after a tap. */
+@media (hover: hover) {
+  .theme-toggle:hover {
+    background: var(--color-bg);
+  }
+}
+
+.theme-toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}

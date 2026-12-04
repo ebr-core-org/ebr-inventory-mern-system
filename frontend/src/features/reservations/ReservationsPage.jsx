@@ -12,6 +12,7 @@ import ReservationDialogs from './ReservationDialogs'
 import ReservationFilter from './ReservationFilter'
 import { DUE_OPTIONS, EMPTY_RESERVATION_FILTERS, countReservationFilters, reservationChips } from './reservationFilters'
 import searchIcon from '../../assets/icons/search.svg'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import '../items/ItemsPage.css'
 import './ReservationsPage.css'
@@ -95,7 +96,7 @@ export default function ReservationsPage() {
         <div className="toolbar">
           <div className="toolbar-search">
             <label className="search-input">
-              <img src={searchIcon} alt="" width="18" height="18" />
+              <Icon src={searchIcon} tone="faint" />
               <input
                 type="search"
                 placeholder="Search by item ID, description, brand or customer"

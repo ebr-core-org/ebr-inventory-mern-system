@@ -11,6 +11,7 @@ import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
 import alertIcon from '../../assets/icons/alert-triangle.svg'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import './DashboardPage.css'
 
@@ -115,7 +116,7 @@ function StatTiles({ data, user }) {
           detail={
             reservations.overdue > 0 ? (
               <span className="stat-status is-warning">
-                <img src={alertIcon} alt="" width="14" height="14" />
+                <Icon src={alertIcon} tone="strong" size={14} />
                 {formatNumber(reservations.overdue)} overdue
               </span>
             ) : reservations.dueToday > 0 ? (
@@ -142,7 +143,7 @@ function StatTiles({ data, user }) {
           detail={
             stock.lowStock > 0 ? (
               <span className="stat-status is-warning">
-                <img src={alertIcon} alt="" width="14" height="14" />
+                <Icon src={alertIcon} tone="strong" size={14} />
                 At or below their alert level
               </span>
             ) : (

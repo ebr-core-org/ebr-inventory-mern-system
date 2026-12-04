@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from 'react'
 import Button from './Button'
 import alertIcon from '../../assets/icons/alert-triangle.svg'
+import Icon from './Icon'
 import './ConfirmDialog.css'
 
 // Modal "Are you sure?" built on the native <dialog>, which traps focus and closes on Esc.
@@ -41,7 +42,7 @@ export default function ConfirmDialog({
     >
       {warning && (
         <p className="confirm-dialog-warning">
-          <img src={alertIcon} alt="" width="16" height="16" />
+          <Icon src={alertIcon} tone="current" size={16} />
           Warning
         </p>
       )}

@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import TextField from '../../components/ui/TextField'
 import { getItemBrands, getItemCategories } from '../../api/items'
 import chevronIcon from '../../assets/icons/chevron-down.svg'
+import Icon from '../../components/ui/Icon'
 
 // The select option that switches the Brand name field to typing.
 const TYPE_BRAND = '__type__'
@@ -73,7 +74,7 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
             ))}
           </select>
           <div className="field-adornment field-adornment-icon" aria-hidden="true">
-            <img src={chevronIcon} alt="" width="20" height="20" />
+            <Icon src={chevronIcon} size={20} />
           </div>
         </div>
         {errors.category && (
@@ -117,7 +118,7 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
             <option value={TYPE_BRAND}>Other – type a brand name…</option>
           </select>
           <div className="field-adornment field-adornment-icon" aria-hidden="true">
-            <img src={chevronIcon} alt="" width="20" height="20" />
+            <Icon src={chevronIcon} size={20} />
           </div>
         </div>
       </div>

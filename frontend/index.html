@@ -8,7 +8,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=PT+Sans:wght@400;700&display=swap" rel="stylesheet" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
     <title>EBR Inventory System</title>
+    <script>
+      // Set the theme before first paint so dark mode doesn't flash light. Same key and rules as
+      // src/features/theme/ThemeProvider.jsx.
+      (function () {
+        var saved = null
+        try {
+          saved = localStorage.getItem('ebr.theme')
+        } catch (e) {}
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>
