@@ -9,6 +9,7 @@ import { can } from '../../utils/permissions'
 import { isValidRange, rangePeriod } from '../../utils/dateRange'
 import { todayInputValue } from '../../utils/format'
 import reportIcon from '../../assets/icons/report.svg'
+import Icon from '../../components/ui/Icon'
 import '../../components/ui/ConfirmDialog.css'
 import '../../components/ui/TextField.css'
 import '../transactions/TransactionsPage.css'
@@ -48,7 +49,7 @@ function ReportCard({ title, description, canGenerate, onGenerate, isLoading = f
     >
       <div className="reports-card-heading">
         <span className="reports-card-icon" aria-hidden="true">
-          <img src={reportIcon} alt="" width="18" height="18" />
+          <Icon src={reportIcon} tone="strong" />
         </span>
         <div>
           <h2 id={titleId}>{title}</h2>

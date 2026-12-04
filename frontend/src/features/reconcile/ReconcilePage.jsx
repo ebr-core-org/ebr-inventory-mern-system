@@ -10,6 +10,7 @@ import { useCostCenter } from '../costCenter/useCostCenter'
 import ItemCodePicker from '../add-transaction/ItemCodePicker'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
+import Icon from '../../components/ui/Icon'
 import '../../components/ui/TextField.css'
 import '../transactions/TransactionsPage.css'
 import '../reports/DailyReportPage.css'
@@ -112,11 +113,11 @@ export default function ReconcilePage() {
           <h1>Reconcile</h1>
           <div className="page-actions">
             <Button variant="secondary" onClick={handleExport} disabled={!data} isLoading={isExporting}>
-              {!isExporting && <img src={downloadIcon} alt="" />}
+              {!isExporting && <Icon src={downloadIcon} />}
               Export Excel
             </Button>
             <Button onClick={() => window.print()} disabled={!data}>
-              <img src={printIcon} alt="" />
+              <Icon src={printIcon} tone="current" />
               Print
             </Button>
           </div>

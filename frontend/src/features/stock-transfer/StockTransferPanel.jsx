@@ -25,6 +25,7 @@ import checkIcon from '../../assets/icons/check-circle.svg'
 import chevronIcon from '../../assets/icons/chevron-down.svg'
 import closeIcon from '../../assets/icons/close.svg'
 import plusIcon from '../../assets/icons/plus-muted.svg'
+import Icon from '../../components/ui/Icon'
 import '../add-transaction/ReceivingReportPanel.css'
 import './StockTransferPanel.css'
 
@@ -154,7 +155,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
     >
       {successMessage && (
         <div className="panel-alert panel-alert-success" role="status">
-          <img src={checkIcon} alt="" width="20" height="20" />
+          <Icon src={checkIcon} tone="success" size={20} />
           <p>{successMessage}</p>
         </div>
       )}
@@ -213,7 +214,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
                   aria-label={`Remove line ${index + 1}`}
                   title="Remove line"
                 >
-                  <img src={closeIcon} alt="" width="16" height="16" />
+                  <Icon src={closeIcon} size={16} />
                 </button>
               </div>
 
@@ -296,7 +297,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
         <div className="brr-lines-footer">
           {lines.length < LINE_LIMIT && (
             <Button variant="ghost" size="sm" onClick={() => setLines((list) => [...list, emptyLine()])}>
-              <img src={plusIcon} alt="" />
+              <Icon src={plusIcon} />
               Add line
             </Button>
           )}
@@ -409,7 +410,7 @@ function CostCenterSelect({ ref, label, value, options, onChange, hint }) {
           ))}
         </select>
         <div className="field-adornment field-adornment-icon" aria-hidden="true">
-          <img src={chevronIcon} alt="" width="20" height="20" />
+          <Icon src={chevronIcon} size={20} />
         </div>
       </div>
       <p id={`${id}-hint`} className="field-hint">

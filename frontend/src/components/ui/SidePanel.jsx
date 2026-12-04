@@ -1,5 +1,6 @@
 import { useEffect, useId } from 'react'
 import closeIcon from '../../assets/icons/close.svg'
+import Icon from './Icon'
 import './SidePanel.css'
 
 // Right-hand panel that sits beside the page content (it doesn't cover it).
@@ -23,7 +24,7 @@ export default function SidePanel({ title, subtitle, onClose, footer, children, 
           {subtitle && <p>{subtitle}</p>}
         </div>
         <button type="button" className="side-panel-close" onClick={onClose} aria-label="Close panel">
-          <img src={closeIcon} alt="" width="20" height="20" />
+          <Icon src={closeIcon} size={20} />
         </button>
       </header>
 

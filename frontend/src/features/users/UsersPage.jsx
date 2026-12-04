@@ -8,6 +8,7 @@ import { formatDate } from '../../utils/format'
 import { ROLE_LABELS } from '../../utils/roles'
 import { permissionShortLabel, permissionsOf } from '../../utils/permissions'
 import userPlusIcon from '../../assets/icons/user-plus.svg'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import '../items/ItemsPage.css'
 import EditUserPanel from './EditUserPanel'
@@ -54,7 +55,7 @@ export default function UsersPage() {
             </p>
           </div>
           <Button onClick={() => navigate('/users/new')}>
-            <img src={userPlusIcon} alt="" className="users-button-icon" />
+            <Icon src={userPlusIcon} tone="current" />
             Create user
           </Button>
         </header>

@@ -8,6 +8,7 @@ import { formatDate, formatNumber, pluralize } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import searchIcon from '../../assets/icons/search.svg'
+import Icon from '../../components/ui/Icon'
 import '../../components/ui/TextField.css'
 import '../transactions/TransactionsPage.css'
 import '../reports/DailyReportPage.css'
@@ -170,7 +171,7 @@ export default function BisLookupPage() {
                 />
               </div>
               <Button type="submit" disabled={!text.trim()}>
-                <img src={searchIcon} alt="" />
+                <Icon src={searchIcon} tone="current" />
                 Search
               </Button>
             </div>

@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import Icon from './Icon'
 import './SegmentedControl.css'
 
 // options: [{ value, label, icon?, tone? }]. tone ('in' | 'out' | 'reserve' | 'adjust') colors the selected option;
@@ -27,7 +28,7 @@ export default function SegmentedControl({ label, options, value, onChange, name
               checked={value === option.value}
               onChange={() => onChange(option.value)}
             />
-            {option.icon && <img src={option.icon} alt="" width="6" height="6" />}
+            {option.icon && <Icon src={option.icon} tone={option.tone} size={6} />}
             {option.label}
           </label>
         ))}

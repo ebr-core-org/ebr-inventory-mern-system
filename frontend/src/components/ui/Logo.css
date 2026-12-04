@@ -2,7 +2,7 @@
   display: block;
   width: auto;
   max-width: 100%;
-  object-fit: contain;
+  fill: var(--color-logo);
 }
 
 .logo-sm {

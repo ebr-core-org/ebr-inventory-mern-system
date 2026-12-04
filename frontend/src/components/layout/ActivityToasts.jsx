@@ -5,6 +5,7 @@ import { useLiveUpdates } from '../../hooks/useLiveUpdates'
 import { formatNumber, pluralize } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import closeIcon from '../../assets/icons/close.svg'
+import Icon from '../ui/Icon'
 import './ActivityToasts.css'
 
 const SHOW_FOR_MS = 6000
@@ -146,7 +147,7 @@ function ActivityToast({ toast, onDismiss }) {
         onClick={() => onDismiss(toast.id)}
         aria-label="Dismiss notification"
       >
-        <img src={closeIcon} alt="" width="16" height="16" />
+        <Icon src={closeIcon} size={16} />
       </button>
     </div>
   )

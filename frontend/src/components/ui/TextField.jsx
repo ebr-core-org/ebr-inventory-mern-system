@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import Icon from './Icon'
 import './TextField.css'
 
 export default function TextField({
@@ -34,7 +35,7 @@ export default function TextField({
         {endAdornment && <div className="field-adornment">{endAdornment}</div>}
         {endIcon && (
           <div className="field-adornment field-adornment-icon" aria-hidden="true">
-            <img src={endIcon} alt="" width="20" height="20" />
+            <Icon src={endIcon} size={20} />
           </div>
         )}
       </div>

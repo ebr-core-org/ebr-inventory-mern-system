@@ -12,6 +12,7 @@ import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import ItemCodePicker from '../add-transaction/ItemCodePicker'
 import checkIcon from '../../assets/icons/check-circle.svg'
+import Icon from '../../components/ui/Icon'
 import '../add-transaction/AddTransactionPanel.css'
 import './AdjustCountPanel.css'
 
@@ -174,7 +175,7 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
     >
       {successMessage && (
         <div className="panel-alert panel-alert-success" role="status">
-          <img src={checkIcon} alt="" width="20" height="20" />
+          <Icon src={checkIcon} tone="success" size={20} />
           <p>{successMessage}</p>
         </div>
       )}

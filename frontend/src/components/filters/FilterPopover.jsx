@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import Button from '../ui/Button'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import filterIcon from '../../assets/icons/filter.svg'
+import Icon from '../ui/Icon'
 import './FilterDropdown.css'
 
 // The "Filter" button and its dropdown, without the sections. Changes are a draft until
@@ -58,7 +59,7 @@ export default function FilterPopover({ value, empty, countOf, onApply, onOpen, 
         aria-expanded={isOpen}
         aria-controls={popoverId}
       >
-        <img src={filterIcon} alt="" />
+        <Icon src={filterIcon} tone="strong" />
         Filter
         {activeCount > 0 && <span className="filter-count">{activeCount}</span>}
       </Button>

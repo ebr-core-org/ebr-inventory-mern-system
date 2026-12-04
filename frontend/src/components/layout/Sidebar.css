@@ -46,7 +46,7 @@
   font-weight: var(--weight-bold);
   color: var(--color-primary);
   background: transparent;
-  border: 2px solid #ccc;
+  border: 2px solid var(--color-border-strong);
 }
 
 .sidebar-branch-control {
@@ -334,8 +334,8 @@
 }
 
 .sidebar-badge.is-overdue {
-  color: var(--color-surface);
-  background: var(--color-danger);
+  color: var(--color-on-primary);
+  background: var(--color-danger-fill);
 }
 
 .sidebar-panel:hover .sidebar-badge,

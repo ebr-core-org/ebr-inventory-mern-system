@@ -12,6 +12,7 @@ import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
 import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
+import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import './DailyReportPage.css'
 
@@ -91,20 +92,20 @@ export default function TransactionReportPage() {
       <section className="workspace-content report-page">
         <div className="report-toolbar no-print">
           <Link to="/reports" className="report-back">
-            <img src={arrowLeftIcon} alt="" width="16" height="16" />
+            <Icon src={arrowLeftIcon} size={16} />
             Back to reports
           </Link>
           <div className="page-actions">
             <Button variant="secondary" onClick={() => setIsPickingDates(true)}>
-              <img src={calendarIcon} alt="" />
+              <Icon src={calendarIcon} />
               Change dates
             </Button>
             <Button variant="secondary" onClick={handleExport} disabled={!data || isLoading} isLoading={isExporting}>
-              {!isExporting && <img src={downloadIcon} alt="" />}
+              {!isExporting && <Icon src={downloadIcon} />}
               Export Excel
             </Button>
             <Button onClick={() => window.print()} disabled={!data || isLoading}>
-              <img src={printIcon} alt="" />
+              <Icon src={printIcon} tone="current" />
               Print
             </Button>
           </div>
