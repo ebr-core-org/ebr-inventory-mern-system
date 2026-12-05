@@ -162,6 +162,11 @@
     min-width: 0;
   }
 
+  .app-bar-user {
+    flex-shrink: 0;
+    gap: var(--space-1);
+  }
+
   .app-bar-brand {
     min-width: 0;
   }

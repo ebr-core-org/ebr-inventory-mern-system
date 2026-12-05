@@ -1,0 +1,52 @@
+/* Same masking technique as .sidebar-icon: the shape comes from the SVG, the colour from tokens. */
+.icon {
+  display: inline-block;
+  flex-shrink: 0;
+  background: var(--icon-color, var(--color-icon));
+  -webkit-mask: var(--icon) center / contain no-repeat;
+  mask: var(--icon) center / contain no-repeat;
+}
+
+.icon-current {
+  --icon-color: currentColor;
+}
+
+.icon-faint {
+  --icon-color: var(--color-icon-faint);
+}
+
+.icon-strong {
+  --icon-color: var(--color-icon-strong);
+}
+
+.icon-success {
+  --icon-color: var(--color-success);
+}
+
+.icon-danger {
+  --icon-color: var(--color-danger);
+}
+
+.icon-in {
+  --icon-color: var(--color-in);
+}
+
+.icon-out {
+  --icon-color: var(--color-out);
+}
+
+.icon-reserve {
+  --icon-color: var(--color-reserve);
+}
+
+.icon-adjust {
+  --icon-color: var(--color-adjust);
+}
+
+/* Printing drops backgrounds by default, which would erase masked icons. */
+@media print {
+  .icon {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}

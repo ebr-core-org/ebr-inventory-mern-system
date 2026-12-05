@@ -1,11 +1,13 @@
 import { useId, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../ui/Button'
+import Icon from '../ui/Icon'
 import Logo from '../ui/Logo'
 import logoutIcon from '../../assets/icons/logout.svg'
 import chevronIcon from '../../assets/icons/chevron-down-sm.svg'
 import userPlusIcon from '../../assets/icons/user-plus.svg'
 import { useAuth } from '../../features/auth/useAuth'
+import ThemeToggle from '../../features/theme/ThemeToggle'
 import { ROLE_LABELS } from '../../utils/roles'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import './AppBar.css'
@@ -69,6 +71,7 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }) {
       </div>
 
       <div className="app-bar-user">
+        <ThemeToggle />
         <div className="profile-menu" ref={menuRef} onKeyDown={handleMenuKeyDown}>
           <button
             ref={triggerRef}
@@ -83,7 +86,7 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }) {
               {initials(user.name)}
             </span>
             <span className="app-bar-user-name">{user.name}</span>
-            <img className="profile-menu-chevron" src={chevronIcon} alt="" width="16" height="16" />
+            <Icon src={chevronIcon} size={16} className="profile-menu-chevron" />
           </button>
 
           {isMenuOpen && (
@@ -103,12 +106,12 @@ export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }) {
                     navigate('/users/new')
                   }}
                 >
-                  <img src={userPlusIcon} alt="" />
+                  <Icon src={userPlusIcon} />
                   Create user
                 </Button>
               )}
               <Button variant="ghost" block className="profile-menu-item" onClick={handleLogout} isLoading={isLoggingOut}>
-                {!isLoggingOut && <img src={logoutIcon} alt="" />}
+                {!isLoggingOut && <Icon src={logoutIcon} />}
                 Log out
               </Button>
             </div>

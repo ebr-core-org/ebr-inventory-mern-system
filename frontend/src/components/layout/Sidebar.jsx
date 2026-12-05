@@ -8,6 +8,7 @@ import { REPORT_PERMISSIONS, TRANSACTION_VIEW_PERMISSIONS, canAny } from '../../
 import { COST_CENTERS, costCenterLabel } from '../../utils/costCenters'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
+import Icon from '../ui/Icon'
 import './Sidebar.css'
 
 // permission: who can open the page, one or a list of any (admins can open all; none = everyone); keep in step with the
@@ -93,7 +94,7 @@ export default function Sidebar({ isOpen = false, onClose }) {
               <span className="visually-hidden">Warehouse: </span>
               {label}
             </span>
-            <img className="sidebar-branch-chevron" src={chevronIcon} alt="" width="16" height="16" />
+            <Icon src={chevronIcon} size={16} className="sidebar-branch-chevron" />
           </button>
         ) : (
           <div className="sidebar-branch" title={`Warehouse: ${label}`}>
@@ -213,7 +214,7 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }) {
               {c.label.charAt(0)}
             </span>
             <span className="cost-center-option-label">{c.label}</span>
-            {c.value === value && <img src={checkIcon} alt="" width="16" height="16" />}
+            {c.value === value && <Icon src={checkIcon} tone="success" size={16} />}
           </button>
         ))}
       </div>

@@ -19,6 +19,7 @@ import dotOut from '../../assets/icons/dot-out.svg'
 import dotReserve from '../../assets/icons/dot-reserve.svg'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
+import Icon from '../../components/ui/Icon'
 import './AddTransactionPanel.css'
 
 // "2026-10-29" → "10/29/2026"
@@ -258,7 +259,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
 
       {successMessage && (
         <div className="panel-alert panel-alert-success" role="status">
-          <img src={checkIcon} alt="" width="20" height="20" />
+          <Icon src={checkIcon} tone="success" size={20} />
           <p>{successMessage}</p>
         </div>
       )}

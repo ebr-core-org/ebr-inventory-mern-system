@@ -80,6 +80,7 @@ button {
 /* Printing (e.g. the Daily Report): just the page content. */
 @media print {
   .app-bar,
+  .sidebar,
   .activity-toasts,
   .no-print {
     display: none !important;

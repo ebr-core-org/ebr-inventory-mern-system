@@ -264,7 +264,7 @@
     border-left: 0;
     /* The second shadow dims the page behind the sheet. */
     box-shadow:
-      0 -12px 32px rgba(16, 24, 40, 0.16),
+      var(--shadow-sheet),
       0 0 0 100vmax var(--color-overlay);
     animation: filter-sheet-in 0.2s ease-out;
   }

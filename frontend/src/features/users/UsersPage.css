@@ -4,13 +4,6 @@
   color: var(--color-text-muted);
 }
 
-.users-button-icon {
-  width: 18px;
-  height: 18px;
-  /* The icon is drawn in a muted grey; make it white on the primary button. */
-  filter: brightness(0) invert(1);
-}
-
 .users-row {
   cursor: pointer;
 }

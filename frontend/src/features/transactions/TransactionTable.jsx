@@ -3,6 +3,7 @@ import CopyText from '../../components/ui/CopyText'
 import chevronDown from '../../assets/icons/chevron-down-sm.svg'
 import chevronRight from '../../assets/icons/chevron-right-sm.svg'
 import { formatDate, formatNumber, pluralize } from '../../utils/format'
+import Icon from '../../components/ui/Icon'
 import './TransactionTable.css'
 
 // The Qty cell: the quantity, or for a physical count the signed change it made to the balance.
@@ -76,7 +77,7 @@ export default function TransactionTable({
                   aria-expanded={!isCollapsed}
                   aria-label={`${isCollapsed ? 'Expand' : 'Collapse'} ${item.code}`}
                 >
-                  <img src={isCollapsed ? chevronRight : chevronDown} alt="" width="16" height="16" />
+                  <Icon src={isCollapsed ? chevronRight : chevronDown} size={16} />
                 </button>
                 {item.itemId && <CopyText text={item.itemId} className="txn-group-id" />}
                 <span className="txn-group-code">{item.code}</span>

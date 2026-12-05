@@ -22,6 +22,7 @@ import { TRANSACTION_SORTS, readSort } from '../../utils/sorts'
 import { applyParamChanges } from '../../utils/params'
 import plusIcon from '../../assets/icons/plus.svg'
 import searchIcon from '../../assets/icons/search.svg'
+import Icon from '../../components/ui/Icon'
 import './TransactionsPage.css'
 
 const PAGE_SIZE = 10
@@ -214,7 +215,7 @@ export default function TransactionsPage() {
             )}
             {canAddTransactions && (
               <Button onClick={() => setPanel('transaction')} aria-pressed={panel === 'transaction'}>
-                <img src={plusIcon} alt="" />
+                <Icon src={plusIcon} tone="current" />
                 Add Transaction
               </Button>
             )}
@@ -224,7 +225,7 @@ export default function TransactionsPage() {
         <div className="toolbar">
           <div className="toolbar-search">
             <label className="search-input">
-              <img src={searchIcon} alt="" width="18" height="18" />
+              <Icon src={searchIcon} tone="faint" />
               <input
                 type="search"
                 placeholder="Search by item ID, description, brand or customer"
@@ -311,7 +312,7 @@ export default function TransactionsPage() {
                           setPanel('item')
                         }}
                       >
-                        <img src={plusIcon} alt="" />
+                        <Icon src={plusIcon} tone="current" />
                         Add Item
                       </Button>
                     )}
@@ -335,7 +336,7 @@ export default function TransactionsPage() {
                         setPanel('item')
                       }}
                     >
-                      <img src={plusIcon} alt="" />
+                      <Icon src={plusIcon} tone="current" />
                       Add Item
                     </Button>
                   )}

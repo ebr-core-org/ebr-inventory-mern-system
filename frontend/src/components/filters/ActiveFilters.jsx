@@ -1,4 +1,5 @@
 import closeIcon from '../../assets/icons/close.svg'
+import Icon from '../ui/Icon'
 import './FilterDropdown.css'
 
 // One removable chip per active filter, "Clear all", and an optional result summary.
@@ -13,7 +14,7 @@ export default function ActiveFilters({ chips, onChange, onClearAll, summary }) 
         <span key={chip.id} className="active-filter">
           {chip.label}
           <button type="button" onClick={() => onChange(chip.without)} aria-label={`Remove filter ${chip.label}`}>
-            <img src={closeIcon} alt="" width="14" height="14" />
+            <Icon src={closeIcon} size={14} />
           </button>
         </span>
       ))}

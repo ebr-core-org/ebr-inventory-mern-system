@@ -1,6 +1,7 @@
 import { useId } from 'react'
 import sortIcon from '../../assets/icons/sort.svg'
 import chevronIcon from '../../assets/icons/chevron-down-sm.svg'
+import Icon from '../ui/Icon'
 import './SortSelect.css'
 
 // "Sort: …" dropdown for a list toolbar. options: [{ value, label }]; onChange gets the value.
@@ -8,7 +9,7 @@ export default function SortSelect({ options, value, onChange }) {
   const id = useId()
   return (
     <div className="sort-select">
-      <img src={sortIcon} alt="" width="18" height="18" aria-hidden="true" />
+      <Icon src={sortIcon} />
       <label htmlFor={id} className="sort-select-label">
         Sort
       </label>
@@ -19,7 +20,7 @@ export default function SortSelect({ options, value, onChange }) {
           </option>
         ))}
       </select>
-      <img className="sort-select-chevron" src={chevronIcon} alt="" width="16" height="16" aria-hidden="true" />
+      <Icon src={chevronIcon} size={16} className="sort-select-chevron" />
     </div>
   )
 }

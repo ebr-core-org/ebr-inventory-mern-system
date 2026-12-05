@@ -35,7 +35,7 @@
   pointer-events: none;
 }
 
-.segmented-option:not(.is-selected) img {
+.segmented-option:not(.is-selected) .icon {
   opacity: 0.4;
 }
 
@@ -46,7 +46,7 @@
 
 .segmented-option.is-selected {
   color: var(--color-text);
-  background: var(--color-surface);
+  background: var(--color-segment-selected);
   box-shadow: var(--shadow-sm);
 }
 
