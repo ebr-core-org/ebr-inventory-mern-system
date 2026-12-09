@@ -4,13 +4,29 @@ import chevronDown from '../../assets/icons/chevron-down-sm.svg'
 import chevronRight from '../../assets/icons/chevron-right-sm.svg'
 import { formatDate, formatNumber, pluralize } from '../../utils/format'
 import Icon from '../../components/ui/Icon'
+import type { Id, LedgerEntry, TransactionGroup } from '../../api/types'
 import './TransactionTable.css'
 
 // The Qty cell: the quantity, or for a physical count the signed change it made to the balance.
-function entryQuantity(entry) {
+function entryQuantity(entry: LedgerEntry) {
   if (entry.type !== 'ADJUST') return formatNumber(entry.quantity)
   const change = entry.adjustment ?? 0
   return change > 0 ? `+${formatNumber(change)}` : change < 0 ? `−${formatNumber(-change)}` : '0'
+}
+
+interface TransactionTableProps {
+  groups: TransactionGroup[]
+  // Item _ids whose entries are hidden.
+  collapsed: Set<Id>
+  // Item _id → all its matching entries, after View all.
+  expandedEntries: Map<Id, LedgerEntry[]>
+  // The item whose View all is loading.
+  loadingAll: Id | null
+  selectedEntryId: Id | null
+  onToggle: (itemId: Id) => void
+  onViewAll: (itemId: Id) => void
+  onShowLess: (itemId: Id) => void
+  onSelectEntry: (entryId: Id) => void
 }
 
 // Clicking an entry (or Enter / Space on it) opens its details; selectedEntryId highlights it.
@@ -24,7 +40,7 @@ export default function TransactionTable({
   onViewAll,
   onShowLess,
   onSelectEntry,
-}) {
+}: TransactionTableProps) {
   return (
     <div className="txn-table" role="table" aria-label="Transactions grouped by item">
       <div className="txn-row txn-header" role="row">

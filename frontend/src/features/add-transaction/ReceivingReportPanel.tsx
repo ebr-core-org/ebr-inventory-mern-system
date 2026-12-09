@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import SidePanel from '../../components/ui/SidePanel'
@@ -14,20 +14,36 @@ import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
 import { LINE_LIMIT, UNITS } from '../../utils/limits'
 import Icon from '../../components/ui/Icon'
+import type { BatchOutInput, Item, ReceivingReportInput, SlipKind, SlipSaved, Unit } from '../../api/types'
 import './ReceivingReportPanel.css'
 
 // Lines shown when the slip opens; LINE_LIMIT and UNITS match the paper slip and the API (utils/limits.js).
 const START_LINES = 3
 
+interface SlipLine {
+  key: number
+  qty: string
+  unit: Unit
+  codeText: string
+  item: Item | null
+}
+
+interface SlipErrors {
+  date?: string
+  reportNo?: string
+  noLines?: string
+  lines: Record<number, { item?: string; qty?: string } | undefined>
+}
+
 let nextLineKey = 1
-const emptyLine = () => ({ key: nextLineKey++, qty: '', unit: 'pcs', codeText: '', item: null })
+const emptyLine = (): SlipLine => ({ key: nextLineKey++, qty: '', unit: 'pcs', codeText: '', item: null })
 const emptyLines = () => Array.from({ length: START_LINES }, emptyLine)
 
-const clean = (text) => text.trim().replace(/\s+/g, ' ').toUpperCase()
+const clean = (text: string) => text.trim().replace(/\s+/g, ' ').toUpperCase()
 
 // The CUSTOMER NAME each transaction gets, as the API builds it (receiving.controller.js):
 // "BIS# 92479 - No. 46954", or just one of them.
-function customerText(customerName, reportNo) {
+function customerText(customerName: string, reportNo: string) {
   const name = clean(customerName)
   const no = reportNo.trim()
   if (name && no) return `${name} - No. ${no}`
@@ -35,7 +51,17 @@ function customerText(customerName, reportNo) {
 }
 
 // What differs between the two slips. person: the API field for Received by / Released by.
-const SLIPS = {
+interface SlipConfig {
+  subtitle: string
+  slipName: string
+  linesLabel: string
+  person: 'receivedBy' | 'releasedBy'
+  personLabel: string
+  refHint: string
+  save(body: ReceivingReportInput & BatchOutInput): Promise<SlipSaved>
+}
+
+const SLIPS: Record<SlipKind, SlipConfig> = {
   IN: {
     subtitle: 'Bodega Receiving Report',
     slipName: 'receiving report',
@@ -61,21 +87,34 @@ const longDate = new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'lon
 // Add Transaction's "BRR template" (kind IN, the Bodega Receiving Report slip) and "Batch Out"
 // (kind OUT). Every line is saved as an IN or OUT transaction in one go. After saving, Received by /
 // Released by is kept and everything else clears, including the date, which is always typed from the slip.
-export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, modeToggle, isActive }) {
+interface ReceivingReportPanelProps {
+  kind?: SlipKind
+  onClose: () => void
+  onSaved: () => void
+  modeToggle: ReactNode
+  isActive: boolean
+}
+
+// A save refused because the Ref. No. was saved from another PC meanwhile.
+interface DuplicateError {
+  response?: { data?: { code?: string; savedAt?: string } }
+}
+
+export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, modeToggle, isActive }: ReceivingReportPanelProps) {
   const { costCenter } = useCostCenter()
   const slip = SLIPS[kind]
   const sign = kind === 'OUT' ? -1 : 1
-  const dateRef = useRef(null)
+  const dateRef = useRef<HTMLInputElement>(null)
   const [date, setDate] = useState('')
   const [customerName, setCustomerName] = useState('')
   const [reportNo, setReportNo] = useState('')
   const [receivedBy, setReceivedBy] = useState('')
   const [lines, setLines] = useState(emptyLines)
-  const [errors, setErrors] = useState({ lines: {} })
+  const [errors, setErrors] = useState<SlipErrors>({ lines: {} })
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isChecking, setIsChecking] = useState(false)
-  const [confirm, setConfirm] = useState(null) // { duplicateSavedAt, isBusy, error }
+  const [confirm, setConfirm] = useState<{ duplicateSavedAt: string | null; isBusy: boolean; error: string } | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
 
   useEffect(() => {
@@ -87,7 +126,7 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
   const hasEntries = filledLines.length > 0 || Boolean(date || customerName.trim() || reportNo.trim())
   const custPreview = customerText(customerName, reportNo)
   // Each item's balance after this slip; an item can be on more than one line.
-  const balanceAfter = new Map()
+  const balanceAfter = new Map<string, number>()
   for (const line of filledLines) {
     if (!line.item) continue
     const before = balanceAfter.get(line.item._id) ?? line.item.balance
@@ -95,21 +134,21 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
   }
   const negativeItems = [...balanceAfter.values()].filter((balance) => balance < 0).length
 
-  function updateLine(key, changes) {
+  function updateLine(key: number, changes: Partial<SlipLine>) {
     setLines((list) => list.map((line) => (line.key === key ? { ...line, ...changes } : line)))
     setErrors((e) => ({ ...e, lines: { ...e.lines, [key]: undefined } }))
   }
 
-  function removeLine(key) {
+  function removeLine(key: number) {
     setLines((list) => (list.length > 1 ? list.filter((line) => line.key !== key) : [emptyLine()]))
   }
 
   function validate() {
-    const next = { lines: {} }
+    const next: SlipErrors = { lines: {} }
     if (!date) next.date = 'Type the date written on the slip'
     if (reportNo.trim() && !/^\d+$/.test(reportNo.trim())) next.reportNo = 'Type only the number printed on the slip (e.g. 46954)'
     for (const line of filledLines) {
-      const lineErrors = {}
+      const lineErrors: { item?: string; qty?: string } = {}
       if (!line.item) lineErrors.item = line.codeText.trim() ? 'Pick the item from the list' : 'Pick an item'
       const qty = Number(line.qty)
       if (line.qty.trim() === '' || !Number.isInteger(qty) || qty < 1) lineErrors.qty = 'Whole number, 1 or more'
@@ -120,14 +159,14 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
     return !next.date && !next.reportNo && !next.noLines && !Object.keys(next.lines).length
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError('')
     setSuccessMessage('')
     if (!validate()) return
 
     // Ask the server first, so the confirmation can warn about a slip saved before.
-    let duplicateSavedAt = null
+    let duplicateSavedAt: string | null = null
     if (reportNo.trim()) {
       setIsChecking(true)
       try {
@@ -143,15 +182,15 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
   }
 
   async function save() {
-    setConfirm((c) => ({ ...c, isBusy: true, error: '' }))
+    setConfirm((c) => ({ ...c!, isBusy: true, error: '' }))
     try {
       const result = await slip.save({
         date,
         customerName,
         [slip.person]: receivedBy,
         reportNo: reportNo.trim(),
-        lines: filledLines.map((line) => ({ itemId: line.item._id, quantity: Number(line.qty), unit: line.unit })),
-        allowDuplicate: Boolean(confirm.duplicateSavedAt),
+        lines: filledLines.map((line) => ({ itemId: line.item!._id, quantity: Number(line.qty), unit: line.unit })),
+        allowDuplicate: Boolean(confirm!.duplicateSavedAt),
       })
       setConfirm(null)
       setSuccessMessage(
@@ -168,10 +207,11 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
       dateRef.current?.focus()
     } catch (err) {
       // Saved from another PC between the check and now: ask again.
-      if (err.response?.data?.code === 'DUPLICATE_REPORT') {
-        setConfirm({ duplicateSavedAt: err.response.data.savedAt, isBusy: false, error: '' })
+      const { response } = err as DuplicateError
+      if (response?.data?.code === 'DUPLICATE_REPORT') {
+        setConfirm({ duplicateSavedAt: response.data.savedAt!, isBusy: false, error: '' })
       } else {
-        setConfirm((c) => ({ ...c, isBusy: false, error: getErrorMessage(err, `Could not save the ${slip.slipName}.`) }))
+        setConfirm((c) => ({ ...c!, isBusy: false, error: getErrorMessage(err, `Could not save the ${slip.slipName}.`) }))
       }
     }
   }
@@ -277,7 +317,7 @@ export default function ReceivingReportPanel({ kind = 'IN', onClose, onSaved, mo
                   className="field-input brr-unit"
                   aria-label={`Line ${index + 1} unit`}
                   value={line.unit}
-                  onChange={(e) => updateLine(line.key, { unit: e.target.value })}
+                  onChange={(e) => updateLine(line.key, { unit: e.target.value as Unit })}
                 >
                   {UNITS.map((unit) => (
                     <option key={unit} value={unit}>

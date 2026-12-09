@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode, type RefObject } from 'react'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -20,12 +20,24 @@ import dotReserve from '../../assets/icons/dot-reserve.svg'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { costCenterLabel } from '../../utils/costCenters'
 import Icon from '../../components/ui/Icon'
+import type { SegmentedOption } from '../../components/ui/SegmentedControl'
+import type { EntryType, Item } from '../../api/types'
 import './AddTransactionPanel.css'
 
 // "2026-10-29" → "10/29/2026"
-const formatDay = (value) => formatDate(`${value}T00:00:00Z`)
+const formatDay = (value: string) => formatDate(`${value}T00:00:00Z`)
 
-function MissingFields({ fields }) {
+type FieldName = 'item' | 'quantity' | 'date'
+
+// A field the Save warning lists; ref is where Go back puts the cursor.
+interface MissingField {
+  key: string
+  label: string
+  message: string
+  ref: RefObject<HTMLInputElement | null>
+}
+
+function MissingFields({ fields }: { fields: MissingField[] }) {
   return (
     <ul className="missing-fields">
       {fields.map(({ key, label, message }) => (
@@ -37,7 +49,7 @@ function MissingFields({ fields }) {
   )
 }
 
-const TYPE_OPTIONS = [
+const TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
   { value: 'IN', label: 'IN', icon: dotIn, tone: 'in' },
   { value: 'OUT', label: 'OUT', icon: dotOut, tone: 'out' },
   { value: 'RESERVE', label: 'RESERVE', icon: dotReserve, tone: 'reserve' },
@@ -47,34 +59,41 @@ const TYPE_OPTIONS = [
 // by item code; either way the other fields fill in.
 // After saving, the item, quantity and customer clear for the next entry. A date the
 // user picked and IN/OUT are kept, since entries are usually typed in batches from the same day.
-function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
+interface EntryPanelProps {
+  onClose: () => void
+  onSaved: () => void
+  modeToggle: ReactNode
+  isActive: boolean
+}
+
+function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }: EntryPanelProps) {
   const { costCenter } = useCostCenter()
-  const idRef = useRef(null)
-  const codeRef = useRef(null)
-  const dateRef = useRef(null)
-  const quantityRef = useRef(null)
-  const customerRef = useRef(null)
+  const idRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const dateRef = useRef<HTMLInputElement>(null)
+  const quantityRef = useRef<HTMLInputElement>(null)
+  const customerRef = useRef<HTMLInputElement>(null)
   const [idText, setIdText] = useState('')
   // The ID to look up (attempt changes on every request, so asking again retries),
   // and the result of the last finished lookup.
   const [lookup, setLookup] = useState({ itemId: '', attempt: 0 })
   const [idResult, setIdResult] = useState({ attempt: 0, error: '' })
   const [codeText, setCodeText] = useState('')
-  const [item, setItem] = useState(null)
+  const [item, setItem] = useState<Item | null>(null)
   // Starts empty; left empty, it saves as today (see handleSubmit).
   const [date, setDate] = useState('')
-  const [type, setType] = useState('OUT')
+  const [type, setType] = useState<EntryType>('OUT')
   const [quantity, setQuantity] = useState('')
   const [customerName, setCustomerName] = useState('')
   // Reservations only.
   const [neededBy, setNeededBy] = useState('')
   const [notes, setNotes] = useState('')
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   // The Save warning's empty fields: { required: [...], optional: [...] }, each { key, label, message, ref }.
-  const [warning, setWarning] = useState(null)
+  const [warning, setWarning] = useState<{ required: MissingField[]; optional: MissingField[] } | null>(null)
 
   useEffect(() => {
     if (isActive) idRef.current?.focus()
@@ -107,16 +126,16 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
       .catch(() => {}) // keep showing the last known balance
   })
 
-  function clearError(name) {
+  function clearError(name: FieldName) {
     setErrors((e) => ({ ...e, [name]: undefined }))
   }
 
-  const findId = (itemId) => setLookup((l) => ({ itemId, attempt: l.attempt + 1 }))
+  const findId = (itemId: string) => setLookup((l) => ({ itemId, attempt: l.attempt + 1 }))
 
   const isLookingUp = Boolean(lookup.itemId) && idResult.attempt !== lookup.attempt
   const idError = lookup.itemId && !isLookingUp ? idResult.error : ''
 
-  function handleIdChange(text) {
+  function handleIdChange(text: string) {
     setIdText(text)
     setItem(null)
     setCodeText('')
@@ -134,7 +153,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
     findId(itemId)
   }
 
-  function handleCodeChange(text) {
+  function handleCodeChange(text: string) {
     setCodeText(text)
     setItem(null)
     // The ID belonged to the item that was picked before.
@@ -143,7 +162,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
     clearError('item')
   }
 
-  function handleSelect(picked) {
+  function handleSelect(picked: Item) {
     setItem(picked)
     setCodeText(picked.code)
     setIdText(picked.itemId ?? '')
@@ -167,9 +186,9 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
   // Save checks the fields first. Empty fields open one warning that lists them: Item and
   // Quantity have to be filled in before saving (they block it); an empty customer name or
   // date can be saved anyway (the date then saves as today).
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const required = []
+    const required: MissingField[] = []
     if (!item) {
       required.push({
         key: 'item',
@@ -181,7 +200,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
     if (!hasQty) {
       required.push({ key: 'quantity', label: 'Quantity', message: 'Enter a whole number, 1 or more', ref: quantityRef })
     }
-    const optional = []
+    const optional: MissingField[] = []
     if (!date) {
       optional.push({ key: 'date', label: 'Date', message: `Will be saved as today (${formatDay(todayInputValue())})`, ref: dateRef })
     }
@@ -197,7 +216,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
 
   // Back to the form, in the first field the warning listed.
   function closeWarning() {
-    const field = (warning.required[0] ?? warning.optional[0])?.ref
+    const field = (warning!.required[0] ?? warning!.optional[0])?.ref
     setWarning(null)
     // After the dialog has closed and handed focus back to the Save button.
     requestAnimationFrame(() => field?.current?.focus())
@@ -209,7 +228,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
     const savedDate = date || todayInputValue()
     try {
       const { item: updated } = await createTransaction({
-        itemId: item._id,
+        itemId: item!._id,
         date: savedDate,
         type,
         quantity: qty,
@@ -388,7 +407,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
                 <>
                   <span className={balanceAfter < 0 ? 'is-negative' : ''}>{formatNumber(balanceAfter)}</span>
                   <span className="item-details-math">
-                    {formatNumber(item.balance)} {type === 'IN' ? '+' : '−'} {formatNumber(qty)}
+                    {formatNumber(item!.balance)} {type === 'IN' ? '+' : '−'} {formatNumber(qty)}
                   </span>
                 </>
               )}
@@ -400,7 +419,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
         )}
         {isBackDated && (
           <p className="item-details-note">
-            This date is before the last transaction ({formatDate(item.lastTransactionDate)}). Ending balances of later
+            This date is before the last transaction ({formatDate(item!.lastTransactionDate)}). Ending balances of later
             entries will be recalculated.
           </p>
         )}
@@ -440,17 +459,18 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }) {
 const ignoreClose = () => {}
 
 const MODE_KEY = 'ebr.addTransaction.mode'
-const MODE_OPTIONS = [
+type Mode = 'form' | 'brr' | 'out'
+const MODE_OPTIONS: SegmentedOption<Mode>[] = [
   { value: 'form', label: 'Form' },
   { value: 'brr', label: 'BRR template' },
   { value: 'out', label: 'Batch Out' },
 ]
 
 // Remembered per PC, so the bodega PC can stay on the BRR template.
-function savedMode() {
+function savedMode(): Mode {
   try {
     const saved = localStorage.getItem(MODE_KEY)
-    return MODE_OPTIONS.some((option) => option.value === saved) ? saved : 'form'
+    return MODE_OPTIONS.some((option) => option.value === saved) ? (saved as Mode) : 'form'
   } catch {
     return 'form'
   }
@@ -459,10 +479,10 @@ function savedMode() {
 // Add Transaction with three modes: the single-entry form, the Bodega Receiving Report slip
 // (several IN lines at once) and Batch Out (several OUT lines at once). All stay mounted, so
 // switching never loses what was typed.
-export default function AddTransactionPanel({ onClose, onSaved }) {
+export default function AddTransactionPanel({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [mode, setMode] = useState(savedMode)
 
-  function changeMode(next) {
+  function changeMode(next: Mode) {
     setMode(next)
     try {
       localStorage.setItem(MODE_KEY, next)
@@ -472,7 +492,7 @@ export default function AddTransactionPanel({ onClose, onSaved }) {
   }
 
   // One per panel: radio buttons sharing a name would act as a single group.
-  const modeToggle = (name) => (
+  const modeToggle = (name: string) => (
     <SegmentedControl label="Entry type" name={name} options={MODE_OPTIONS} value={mode} onChange={changeMode} />
   )
 
