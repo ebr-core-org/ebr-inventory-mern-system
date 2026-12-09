@@ -13,6 +13,7 @@ import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
 import Icon from '../../components/ui/Icon'
+import type { TransactionReport } from '../../api/types'
 import '../transactions/TransactionsPage.css'
 import './DailyReportPage.css'
 
@@ -26,16 +27,23 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 })
-const toDate = (day) => new Date(`${day}T00:00:00Z`)
+const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 
 // "October 26, 2026", or "October 1 – October 26, 2026" for a range.
-function periodText(from, to) {
+function periodText(from: string, to: string) {
   return from === to ? longDate.format(toDate(to)) : longDate.formatRange(toDate(from), toDate(to))
 }
 
 // Transaction Report (design screen 08): the items that had IN, OUT or physical count entries in the chosen day or
 // range, with their totals and ending balance, from /reports/transactions?from=&to=.
 // Pages on screen; Print prints every item.
+// The last finished request (see requestKey).
+interface ReportResponse {
+  key: string | null
+  data: TransactionReport | null
+  error: string
+}
+
 export default function TransactionReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { costCenter } = useCostCenter()
@@ -44,7 +52,7 @@ export default function TransactionReportPage() {
   const period = `${from}|${to}`
   const [page, setPage] = useState({ period, number: 1 })
   // The last finished request; it's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<ReportResponse>({ key: null, data: null, error: '' })
   const [isPickingDates, setIsPickingDates] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
@@ -78,7 +86,7 @@ export default function TransactionReportPage() {
   const isLoading = response.key !== requestKey
   const rows = data?.rows ?? []
   const hasAdjust = rows.some((row) => row.adjust)
-  const signed = (n) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
+  const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
   // A new period starts on page 1.
   const pageNumber = page.period === period ? page.number : 1
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
@@ -185,9 +193,9 @@ export default function TransactionReportPage() {
                 <tfoot>
                   <tr>
                     <td colSpan={3}>Total</td>
-                    <td className="is-number">{formatNumber(data.totals.in)}</td>
-                    <td className="is-number">{formatNumber(data.totals.out)}</td>
-                    {hasAdjust && <td className="is-number">{signed(data.totals.adjust ?? 0)}</td>}
+                    <td className="is-number">{formatNumber(data!.totals.in)}</td>
+                    <td className="is-number">{formatNumber(data!.totals.out)}</td>
+                    {hasAdjust && <td className="is-number">{signed(data!.totals.adjust ?? 0)}</td>}
                     <td />
                   </tr>
                 </tfoot>

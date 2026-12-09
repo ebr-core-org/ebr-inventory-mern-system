@@ -15,6 +15,7 @@ import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
 import Icon from '../../components/ui/Icon'
+import type { DailyReport, DailyReportRow } from '../../api/types'
 import '../transactions/TransactionsPage.css'
 import './DailyReportPage.css'
 
@@ -28,12 +29,19 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 })
-const toDate = (day) => new Date(`${day}T00:00:00Z`)
+const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 
 // Daily Report (design screen 06): every item's ending balance at the end of the chosen day,
 // from /reports/daily?date=YYYY-MM-DD. For a range (?from=&to=) each item also shows its
 // beginning balance when `from` starts and the net change. Pages on screen; Print prints every item.
 // ?sort= orders the rows (item ID, category, description or brand) on screen, in print and in Excel.
+// The last finished request (see requestKey).
+interface ReportResponse {
+  key: string | null
+  data: DailyReport | null
+  error: string
+}
+
 export default function DailyReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { costCenter } = useCostCenter()
@@ -46,7 +54,7 @@ export default function DailyReportPage() {
   const period = `${from}|${to}|${sort}`
   const [page, setPage] = useState({ period, number: 1 })
   // The last finished request; it's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<ReportResponse>({ key: null, data: null, error: '' })
   const [isPickingDates, setIsPickingDates] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
@@ -181,7 +189,7 @@ export default function DailyReportPage() {
                     <td>{row.brand || '—'}</td>
                     <td>{row.category || '—'}</td>
                     {isRange && (
-                      <td className={`is-number ${row.beginningBalance < 0 ? 'is-negative' : ''}`}>
+                      <td className={`is-number ${row.beginningBalance! < 0 ? 'is-negative' : ''}`}>
                         {formatNumber(row.beginningBalance)}
                       </td>
                     )}
@@ -232,7 +240,7 @@ export default function DailyReportPage() {
             {isRange &&
               `Beginning balance is each item's stock on hand when ${longDate.format(toDate(from))} starts; net change is the difference to the ending balance. `}
             Ending balance is each item's stock on hand at the end of {asOfText}.
-            {data?.negativeCount > 0 && ` ${formatNumber(data.negativeCount)} negative balances are shown in red so they can be checked.`}
+            {(data?.negativeCount ?? 0) > 0 && ` ${formatNumber(data!.negativeCount)} negative balances are shown in red so they can be checked.`}
             {data?.negativeCount === 0 && ' Negative balances are shown in red so they can be checked.'}
           </p>
         </article>
@@ -247,7 +255,7 @@ export default function DailyReportPage() {
           onCancel={() => setIsPickingDates(false)}
           onConfirm={(next) => {
             setIsPickingDates(false)
-            const params = next.from === next.to ? { date: next.to } : { ...next }
+            const params: Record<string, string> = next.from === next.to ? { date: next.to } : { ...next }
             if (sort) params.sort = sort
             setSearchParams(params)
           }}
@@ -258,7 +266,7 @@ export default function DailyReportPage() {
 }
 
 // "+3", "-2" or "0": ending minus beginning balance.
-function netChange(row) {
-  const change = row.endingBalance - row.beginningBalance
+function netChange(row: DailyReportRow) {
+  const change = row.endingBalance - row.beginningBalance!
   return change > 0 ? `+${formatNumber(change)}` : formatNumber(change)
 }

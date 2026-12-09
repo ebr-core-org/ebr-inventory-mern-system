@@ -9,7 +9,14 @@ import { costCenterLabel } from '../../utils/costCenters'
 import { permissionShortLabel } from '../../utils/permissions'
 import { applyParamChanges } from '../../utils/params'
 import ActivityFilter from './ActivityFilter'
-import { EMPTY_ACTIVITY_FILTERS, activityChips, countActivityFilters, readActivityFilters } from './activityFilters'
+import {
+  EMPTY_ACTIVITY_FILTERS,
+  activityChips,
+  countActivityFilters,
+  readActivityFilters,
+  type ActivityFilters,
+} from './activityFilters'
+import type { AuditEntry, AuditLog } from '../../api/types'
 import searchIcon from '../../assets/icons/search.svg'
 import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
@@ -19,7 +26,91 @@ import './ActivityPage.css'
 const PAGE_SIZE = 50
 const SEARCH_DELAY_MS = 300
 
-const ACTION_LABELS = {
+// The last finished request (see requestKey).
+interface LogResponse {
+  key: string | null
+  data: AuditLog | null
+  error: string
+}
+
+// URL changes for applyParamChanges: null removes the key.
+type ParamChanges = Partial<Record<keyof ActivityFilters | 'search' | 'page', string | string[] | null>>
+
+// A line of a slip or stock transfer, as the audit entry saved it.
+interface AuditLine {
+  quantity?: number
+  unit?: string
+  itemId?: string
+  code?: string
+  outQuantity?: number
+  inQuantity?: number
+  from?: { itemId?: string; code?: string }
+  to?: { itemId?: string; code?: string }
+}
+
+// The details fields this page shows. Which ones an entry has depends on its action (the backend
+// controllers' record() calls); dates are "YYYY-MM-DD" or ISO strings.
+interface AuditDetails {
+  userId?: string
+  reason?: string
+  reportNo?: string
+  lines?: AuditLine[]
+  category?: string
+  balanceForwarded?: number
+  balanceForwardedDate?: string
+  lowStockThreshold?: number | null
+  totalQuantity?: number
+  date?: string
+  customerName?: string
+  fromCostCenter?: string
+  toCostCenter?: string
+  mergedInto?: string
+  transactionCount?: number
+  totalOut?: number
+  totalIn?: number
+  reference?: string
+  notes?: string
+  type?: string
+  quantity?: number
+  otherQuantity?: number
+  neededBy?: string
+  reservedOn?: string
+  adjustment?: number
+  countedQuantity?: number
+  systemBalance?: number
+  reserved?: number
+  wasReserved?: boolean
+  fileName?: string
+  added?: number
+  skippedExisting?: number
+  skippedDuplicates?: number
+  invalid?: number
+  removed?: number
+  importedAt?: string
+  count?: number
+  filtered?: boolean
+  from?: string
+  to?: string
+  transactions?: number
+  itemId?: string
+  code?: string
+  balance?: number
+  all?: boolean
+  role?: string
+  costCenter?: string
+  costCenters?: string[]
+  permissions?: string[]
+}
+
+// A user.update entry's changes.
+interface UserUpdateChanges {
+  costCenter?: { from?: string | null; to?: string | null }
+  costCenters?: { from?: string[]; to?: string[] }
+  permissions?: { from: string[]; to: string[] }
+  isActive?: { from: boolean; to: boolean }
+}
+
+const ACTION_LABELS: Record<string, string> = {
   'auth.login': 'Logged in',
   'auth.login_failed': 'Failed login',
   'auth.logout': 'Logged out',
@@ -59,7 +150,7 @@ const ACTION_LABELS = {
   'report.stockcard_export': 'Exported Stockcard',
 }
 
-const FIELD_LABELS = {
+const FIELD_LABELS: Record<string, string> = {
   category: 'Category',
   code: 'Item description',
   brand: 'Brand',
@@ -77,10 +168,10 @@ const FIELD_LABELS = {
 
 // Fields whose change values are days (YYYY-MM-DD), shown as dates.
 const DAY_FIELDS = new Set(['date', 'neededBy'])
-const changeText = (field, value) =>
+const changeText = (field: string, value: unknown) =>
   value === '' || value == null ? '(blank)' : DAY_FIELDS.has(field) ? formatDate(`${value}T00:00:00Z`) : String(value)
 
-const FAILED_LOGIN_REASONS = {
+const FAILED_LOGIN_REASONS: Record<string, string> = {
   unknown_id: 'unknown ID',
   wrong_password: 'wrong password',
   disabled: 'account disabled',
@@ -101,10 +192,10 @@ export default function ActivityPage() {
   const [searchText, setSearchText] = useState(search)
   const [reloadKey, setReloadKey] = useState(0)
   // The last finished request. It's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<LogResponse>({ key: null, data: null, error: '' })
 
   const updateParams = useCallback(
-    (changes) => {
+    (changes: ParamChanges) => {
       setSearchParams(
         (prev) => applyParamChanges(prev, changes),
         { replace: true },
@@ -147,7 +238,7 @@ export default function ActivityPage() {
   const userNames = new Map((data?.users ?? []).map((u) => [u._id, `${u.name} (${u.userId})`]))
   const chips = activityChips(filters, (id) => userNames.get(id) ?? 'Unknown user')
 
-  function applyFilters(next) {
+  function applyFilters(next: ActivityFilters) {
     updateParams({ ...next, page: null })
   }
 
@@ -300,7 +391,7 @@ export default function ActivityPage() {
 }
 
 // Items are labelled "ITM-00012 · 2.25-17 TUBE · IZUMI TUBE · TUBE": the ID is highlighted.
-function Target({ target }) {
+function Target({ target }: { target: AuditEntry['target'] }) {
   if (!target?.label) return <span className="items-muted">—</span>
   const [first, ...rest] = target.label.split(' · ')
   if (target.type === 'item' && /^ITM-/.test(first)) {
@@ -313,13 +404,13 @@ function Target({ target }) {
   return <span>{target.label}</span>
 }
 
-function Details({ entry }) {
-  const d = entry.details ?? {}
+function Details({ entry }: { entry: AuditEntry }) {
+  const d = (entry.details ?? {}) as AuditDetails
   switch (entry.action) {
     case 'auth.login_failed':
       return (
         <span className="is-failed-text">
-          ID “{d.userId}” · {FAILED_LOGIN_REASONS[d.reason] ?? d.reason}
+          ID “{d.userId}” · {FAILED_LOGIN_REASONS[d.reason!] ?? d.reason}
         </span>
       )
     case 'item.update':
@@ -385,7 +476,7 @@ function Details({ entry }) {
       return [
         `${costCenterLabel(d.fromCostCenter)} → ${costCenterLabel(d.toCostCenter)}`,
         d.mergedInto && `merged into ${d.mergedInto}`,
-        d.transactionCount != null && pluralize(d.transactionCount, 'transaction'),
+        d.transactionCount != null && pluralize(d.transactionCount!, 'transaction'),
       ]
         .filter(Boolean)
         .join(' · ')
@@ -448,12 +539,12 @@ function Details({ entry }) {
       return [`RESERVE ${formatNumber(d.quantity)}`, formatDate(d.date), d.customerName].filter(Boolean).join(' · ')
     case 'transaction.adjust':
     case 'transaction.count_verified': {
-      const change = d.adjustment > 0 ? `+${formatNumber(d.adjustment)}` : `−${formatNumber(Math.abs(d.adjustment ?? 0))}`
+      const change = d.adjustment! > 0 ? `+${formatNumber(d.adjustment)}` : `−${formatNumber(Math.abs(d.adjustment ?? 0))}`
       return [
         `Counted ${formatNumber(d.countedQuantity)}`,
         formatDate(d.date),
         `system ${formatNumber(d.systemBalance)}`,
-        d.reserved > 0 && `${formatNumber(d.reserved)} reserved`,
+        d.reserved! > 0 && `${formatNumber(d.reserved)} reserved`,
         entry.action === 'transaction.adjust' ? `change ${change}` : 'matched',
         d.notes,
       ]
@@ -475,37 +566,37 @@ function Details({ entry }) {
         d.fileName,
         `added ${formatNumber(d.added)}`,
         d.skippedExisting && `${formatNumber(d.skippedExisting)} already existed`,
-        (d.skippedDuplicates || d.invalid) && `${formatNumber(d.skippedDuplicates + d.invalid)} rows skipped`,
+        (d.skippedDuplicates || d.invalid) && `${formatNumber(d.skippedDuplicates! + d.invalid!)} rows skipped`,
       ]
         .filter(Boolean)
         .join(' · ')
     case 'item.import_undo':
-      return [d.fileName, `removed ${pluralize(d.removed, 'item')}`, d.importedAt && `imported ${formatDate(d.importedAt)}`]
+      return [d.fileName, `removed ${pluralize(d.removed!, 'item')}`, d.importedAt && `imported ${formatDate(d.importedAt)}`]
         .filter(Boolean)
         .join(' · ')
     case 'item.export':
-      return `${pluralize(d.count, 'item')}`
+      return `${pluralize(d.count!, 'item')}`
     case 'item.list_export':
-      return `${pluralize(d.count, 'item')}${d.filtered ? ' · filtered' : ''}`
+      return `${pluralize(d.count!, 'item')}${d.filtered ? ' · filtered' : ''}`
     case 'report.export':
-      return `${d.from ? `${formatDate(`${d.from}T00:00:00Z`)} – ` : 'As of '}${formatDate(`${d.date}T00:00:00Z`)} · ${pluralize(d.count, 'item')}`
+      return `${d.from ? `${formatDate(`${d.from}T00:00:00Z`)} – ` : 'As of '}${formatDate(`${d.date}T00:00:00Z`)} · ${pluralize(d.count!, 'item')}`
     case 'report.transactions_export': {
-      const day = (value) => formatDate(`${value}T00:00:00Z`)
+      const day = (value?: string) => formatDate(`${value}T00:00:00Z`)
       const period = d.from === d.to ? day(d.from) : `${day(d.from)} – ${day(d.to)}`
-      return `${period} · ${pluralize(d.count, 'item')}`
+      return `${period} · ${pluralize(d.count!, 'item')}`
     }
     case 'report.stockcard_export': {
-      const day = (value) => formatDate(`${value}T00:00:00Z`)
+      const day = (value?: string) => formatDate(`${value}T00:00:00Z`)
       const period = d.from === d.to ? day(d.from) : `${day(d.from)} – ${day(d.to)}`
-      return `${period} · ${pluralize(d.count, 'item')} · ${pluralize(d.transactions, 'transaction')}`
+      return `${period} · ${pluralize(d.count!, 'item')} · ${pluralize(d.transactions!, 'transaction')}`
     }
     case 'report.reconcile_export': {
-      const day = (value) => formatDate(`${value}T00:00:00Z`)
+      const day = (value?: string) => formatDate(`${value}T00:00:00Z`)
       let period = 'all transactions'
       if (d.from && d.to) period = d.from === d.to ? day(d.from) : `${day(d.from)} – ${day(d.to)}`
       else if (d.from) period = `from ${day(d.from)}`
       else if (d.to) period = `up to ${day(d.to)}`
-      return [d.itemId, d.code, period, pluralize(d.count, 'transaction')].filter(Boolean).join(' · ')
+      return [d.itemId, d.code, period, pluralize(d.count!, 'transaction')].filter(Boolean).join(' · ')
     }
     case 'item.balance_check':
       return `Balance: ${formatNumber(d.balance)}`
@@ -513,10 +604,10 @@ function Details({ entry }) {
     case 'item.batch_restore':
     case 'item.batch_balance_check':
     case 'item.batch_balance_uncheck':
-      return `${pluralize(d.count, 'item')}${d.all ? ' · all matching' : ''}`
+      return `${pluralize(d.count!, 'item')}${d.all ? ' · all matching' : ''}`
     case 'user.update': {
-      const { costCenter, costCenters, permissions, isActive } = entry.changes ?? {}
-      const centersText = (list) => (list?.length ? list.map(costCenterLabel).join(', ') : '(not set)')
+      const { costCenter, costCenters, permissions, isActive } = (entry.changes ?? {}) as UserUpdateChanges
+      const centersText = (list: string[] | undefined) => (list?.length ? list.map(costCenterLabel).join(', ') : '(not set)')
       const added = permissions?.to.filter((p) => !permissions.from.includes(p)) ?? []
       const removed = permissions?.from.filter((p) => !permissions.to.includes(p)) ?? []
       return [

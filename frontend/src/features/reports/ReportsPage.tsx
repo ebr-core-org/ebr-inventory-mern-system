@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import DateRangeFields from '../../components/ui/DateRangeFields'
@@ -6,7 +6,7 @@ import { useAuth } from '../auth/useAuth'
 import { getErrorMessage } from '../../api/auth'
 import { exportStockcard } from '../../api/reports'
 import { can } from '../../utils/permissions'
-import { isValidRange, rangePeriod } from '../../utils/dateRange'
+import { isValidRange, rangePeriod, type DateRange } from '../../utils/dateRange'
 import { todayInputValue } from '../../utils/format'
 import reportIcon from '../../assets/icons/report.svg'
 import Icon from '../../components/ui/Icon'
@@ -36,7 +36,17 @@ export default function ReportsPage() {
   )
 }
 
-function ReportCard({ title, description, canGenerate, onGenerate, isLoading = false, error = '', children }) {
+interface ReportCardProps {
+  title: string
+  description?: ReactNode
+  canGenerate: boolean
+  onGenerate: () => void
+  isLoading?: boolean
+  error?: string
+  children: ReactNode
+}
+
+function ReportCard({ title, description, canGenerate, onGenerate, isLoading = false, error = '', children }: ReportCardProps) {
   const titleId = useId()
   return (
     <form
@@ -72,13 +82,13 @@ function ReportCard({ title, description, canGenerate, onGenerate, isLoading = f
 }
 
 // A single day today, the starting value of both cards' period fields.
-function todayRange() {
+function todayRange(): DateRange {
   const today = todayInputValue()
   return { mode: 'day', from: today, to: today }
 }
 
 // Single day keeps the ?date= link; a range opens ?from=&to=.
-function dailyReportPath(range) {
+function dailyReportPath(range: DateRange) {
   const { from, to } = rangePeriod(range)
   return `/reports/daily?${new URLSearchParams(from === to ? { date: to } : { from, to })}`
 }

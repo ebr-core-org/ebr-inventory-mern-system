@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type ChangeEvent, type FormEvent } from 'react'
 import Button from '../../components/ui/Button'
 import TextField from '../../components/ui/TextField'
 import { getErrorMessage } from '../../api/auth'
@@ -8,10 +8,23 @@ import CostCenterChecklist from './CostCenterChecklist'
 import { ROLE_DEFAULTS } from '../../utils/permissions'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import PermissionChecklist from './PermissionChecklist'
+import type { CostCenter, Permission, Role } from '../../api/types'
 import './CreateUserPage.css'
 
 // costCenters starts as the one on screen (see CreateUserPage); permissions as the role's defaults.
-const EMPTY_FORM = {
+interface UserForm {
+  userId: string
+  name: string
+  password: string
+  confirmPassword: string
+  role: Role
+  costCenters: CostCenter[]
+  permissions: Permission[]
+}
+
+type FormErrors = Partial<Record<'userId' | 'name' | 'password' | 'confirmPassword' | 'costCenters', string>>
+
+const EMPTY_FORM: UserForm = {
   userId: '',
   name: '',
   password: '',
@@ -21,8 +34,8 @@ const EMPTY_FORM = {
   permissions: ROLE_DEFAULTS.warehouse,
 }
 
-function validate(form) {
-  const errors = {}
+function validate(form: UserForm): FormErrors {
+  const errors: FormErrors = {}
   const userId = form.userId.trim()
   if (!userId) errors.userId = 'Enter an ID'
   else if (userId.length < 3 || userId.length > 32) errors.userId = 'ID must be 3–32 characters'
@@ -37,22 +50,23 @@ function validate(form) {
 export default function CreateUserPage() {
   const roleId = useId()
   const { costCenter } = useCostCenter()
-  const emptyForm = { ...EMPTY_FORM, costCenters: costCenter ? [costCenter] : [] }
+  const emptyForm: UserForm = { ...EMPTY_FORM, costCenters: costCenter ? [costCenter] : [] }
 
   const [form, setForm] = useState(emptyForm)
   const isAdminRole = form.role === 'admin'
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState<FormErrors>({})
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  function handleChange(event) {
+  function handleChange(event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) {
     const { name, value } = event.target
     // Picking a role ticks its default permissions; the admin can change them after.
-    setForm((f) => ({ ...f, [name]: value, ...(name === 'role' && { permissions: ROLE_DEFAULTS[value] ?? [] }) }))
+    // name is a UserForm field (each input's name attribute), so the result is a UserForm.
+    setForm((f) => ({ ...f, [name]: value, ...(name === 'role' && { permissions: ROLE_DEFAULTS[value as Role] ?? [] }) }) as UserForm)
   }
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const errors = validate(form)
     setFieldErrors(errors)
