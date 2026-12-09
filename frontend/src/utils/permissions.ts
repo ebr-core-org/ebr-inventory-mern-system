@@ -1,7 +1,19 @@
+import type { Permission, Role, User } from '../api/types'
+
 // What a warehouse user or encoder may do, ticked per account on User management. Admins can
 // do everything. Keep in step with backend config/permissions.js.
 // short: for User management rows and the Activity log.
-export const PERMISSIONS = [
+export interface PermissionInfo {
+  value: Permission
+  label: string
+  short: string
+  hint?: string
+}
+
+// The fields of a user that decide what they may do.
+type PermissionHolder = Pick<User, 'role' | 'permissions'>
+
+export const PERMISSIONS: PermissionInfo[] = [
   {
     value: 'addTransactions',
     label: 'Allow user to add transactions',
@@ -33,7 +45,7 @@ export const PERMISSIONS = [
 ]
 
 // Ticked when an admin picks the role; the admin can change them after.
-export const ROLE_DEFAULTS = {
+export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   admin: [],
   warehouse: ['addTransactions', 'viewDailyReport', 'viewTransactionReport', 'addItems'],
   encoder: ['viewItems', 'addItems'],
@@ -41,21 +53,21 @@ export const ROLE_DEFAULTS = {
   sales: ['viewItems'],
 }
 
-export const permissionsOf = (user) => user.permissions ?? ROLE_DEFAULTS[user.role] ?? []
+export const permissionsOf = (user: PermissionHolder): Permission[] => user.permissions ?? ROLE_DEFAULTS[user.role] ?? []
 
-export function can(user, permission) {
+export function can(user: PermissionHolder | null | undefined, permission: Permission): boolean {
   if (!user) return false
   if (user.role === 'admin') return true
   return permissionsOf(user).includes(permission)
 }
 
 // True when the user has at least one of `permissions`.
-export const canAny = (user, permissions) => permissions.some((p) => can(user, p))
+export const canAny = (user: PermissionHolder | null | undefined, permissions: Permission[]): boolean => permissions.some((p) => can(user, p))
 
 // The Transactions page opens with either; only addTransactions can add or change entries there.
-export const TRANSACTION_VIEW_PERMISSIONS = ['addTransactions', 'viewTransactions']
+export const TRANSACTION_VIEW_PERMISSIONS: Permission[] = ['addTransactions', 'viewTransactions']
 
 // Each report has its own permission; the Reports page opens for users with any of them.
-export const REPORT_PERMISSIONS = ['viewDailyReport', 'viewTransactionReport']
+export const REPORT_PERMISSIONS: Permission[] = ['viewDailyReport', 'viewTransactionReport']
 
-export const permissionShortLabel = (value) => PERMISSIONS.find((p) => p.value === value)?.short ?? value
+export const permissionShortLabel = (value: string): string => PERMISSIONS.find((p) => p.value === value)?.short ?? value

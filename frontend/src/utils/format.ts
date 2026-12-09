@@ -8,21 +8,21 @@ const dateFormat = new Intl.DateTimeFormat('en-US', {
 const numberFormat = new Intl.NumberFormat('en-US')
 
 // "2026-10-16T00:00:00.000Z" → "10/16/2026"
-export function formatDate(value) {
+export function formatDate(value: string | number | Date | null | undefined): string {
   return value ? dateFormat.format(new Date(value)) : '—'
 }
 
-export function formatNumber(value) {
+export function formatNumber(value: number | null | undefined): string {
   return numberFormat.format(value ?? 0)
 }
 
 // Today in the user's time zone as "YYYY-MM-DD", the value an <input type="date"> uses.
-export function todayInputValue() {
+export function todayInputValue(): string {
   const now = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
+  const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
 
-export function pluralize(count, word) {
+export function pluralize(count: number, word: string): string {
   return `${formatNumber(count)} ${word}${count === 1 ? '' : 's'}`
 }

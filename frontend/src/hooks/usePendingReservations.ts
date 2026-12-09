@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { getReservationCounts } from '../api/transactions'
+import type { ReservationCounts } from '../api/types'
 import { useCostCenter } from '../features/costCenter/useCostCenter'
 import { useLiveUpdates } from './useLiveUpdates'
 
@@ -9,11 +10,11 @@ const REFRESH_DELAY_MS = 500
 // { pending, overdue } reservations, for the sidebar badge. Re-fetched on every live update,
 // which also reaches the tab that made the change. Pass enabled: false for roles that
 // can't see reservations; the counts then stay at 0.
-export function usePendingReservations({ enabled = true } = {}) {
+export function usePendingReservations({ enabled = true }: { enabled?: boolean } = {}): ReservationCounts {
   const { costCenter } = useCostCenter()
-  const [counts, setCounts] = useState({ pending: 0, overdue: 0 })
+  const [counts, setCounts] = useState<ReservationCounts>({ pending: 0, overdue: 0 })
   const [refreshKey, setRefreshKey] = useState(0)
-  const timer = useRef(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
 
   useEffect(() => {
     if (!enabled) return

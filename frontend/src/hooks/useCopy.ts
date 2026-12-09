@@ -4,7 +4,7 @@ const COPIED_MS = 1500
 
 // navigator.clipboard only works on https or localhost. Other PCs that open the app by its
 // LAN address (http://192.168…) get the older copy command instead.
-async function copyText(text) {
+async function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) {
     await navigator.clipboard.writeText(text)
     return
@@ -22,12 +22,12 @@ async function copyText(text) {
 }
 
 // copy(text) puts text on the clipboard; isCopied is true for a moment afterwards.
-export function useCopy() {
+export function useCopy(): { isCopied: boolean; copy: (text: string) => Promise<void> } {
   const [isCopied, setIsCopied] = useState(false)
-  const timer = useRef(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
 
-  async function copy(text) {
+  async function copy(text: string) {
     try {
       await copyText(text)
       setIsCopied(true)

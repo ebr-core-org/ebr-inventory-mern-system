@@ -4,18 +4,52 @@ import { formatDate } from './format'
 // Entry filters (type, from, to) only apply on the Transactions page; added (date added) and
 // addedBy (user _ids), checked (balance marked correct: yes / no) and transacted (has a last
 // transaction: yes / no) only on the Items page.
-export const EMPTY_FILTERS = { type: '', from: '', to: '', stock: '', checked: '', transacted: '', added: '', addedBy: [], category: [], brand: [] }
+// A type (not an interface) so it also fits the API's ItemFilters (a plain record of strings and lists).
+export type Filters = {
+  type: string
+  from: string
+  to: string
+  stock: string
+  checked: string
+  transacted: string
+  added: string
+  addedBy: string[]
+  category: string[]
+  brand: string[]
+}
+
+// A list filter: its key in Filters, and where the dropdown finds its choices.
+export interface ListFilter {
+  key: 'category' | 'brand'
+  label: string
+  facet: 'categories' | 'brands'
+}
+
+// An option of a one-choice filter (stock, checked, transacted).
+export interface FilterOption {
+  value: string
+  label: string
+}
+
+export interface FilterChip {
+  id: string
+  label: string
+  // The filters with this chip's value removed.
+  without: Filters
+}
+
+export const EMPTY_FILTERS: Filters = { type: '', from: '', to: '', stock: '', checked: '', transacted: '', added: '', addedBy: [], category: [], brand: [] }
 
 // The Brand filter's "No brand" choice: items with an empty brand. Keep in step with backend utils/filters.js.
 export const NO_BRAND = '__NONE__'
 
 // facet: where the dropdown finds the choices in GET /api/items/facets.
-export const LIST_FILTERS = [
+export const LIST_FILTERS: ListFilter[] = [
   { key: 'category', label: 'Category', facet: 'categories' },
   { key: 'brand', label: 'Brand', facet: 'brands' },
 ]
 
-export const STOCK_OPTIONS = [
+export const STOCK_OPTIONS: FilterOption[] = [
   { value: '', label: 'Any' },
   { value: 'in', label: 'In stock' },
   { value: 'out', label: 'Out of stock' },
@@ -23,20 +57,20 @@ export const STOCK_OPTIONS = [
 ]
 
 // The Items page's Balance filter: items an admin marked as "Correct balance", or not.
-export const CHECKED_OPTIONS = [
+export const CHECKED_OPTIONS: FilterOption[] = [
   { value: '', label: 'Any' },
   { value: 'yes', label: 'Correct balance' },
   { value: 'no', label: 'Not checked' },
 ]
 
 // The Items page's Last transaction filter: items with any ledger entry (BALANCE FORWARDED counts), or none.
-export const TRANSACTED_OPTIONS = [
+export const TRANSACTED_OPTIONS: FilterOption[] = [
   { value: '', label: 'Any' },
   { value: 'yes', label: 'Has transactions' },
   { value: 'no', label: 'No transactions' },
 ]
 
-export function readFilters(searchParams) {
+export function readFilters(searchParams: URLSearchParams): Filters {
   return {
     type: searchParams.get('type') ?? '',
     from: searchParams.get('from') ?? '',
@@ -51,7 +85,7 @@ export function readFilters(searchParams) {
   }
 }
 
-export function countActiveFilters(filters) {
+export function countActiveFilters(filters: Filters): number {
   return (
     (filters.type ? 1 : 0) +
     (filters.from || filters.to ? 1 : 0) +
@@ -66,8 +100,8 @@ export function countActiveFilters(filters) {
 
 // One chip per active filter value, each with the filters it leaves when removed.
 // addedByNames: { userId: name } for the Added by chips (from the Items list response).
-export function filterChips(filters, { addedByNames } = {}) {
-  const chips = []
+export function filterChips(filters: Filters, { addedByNames }: { addedByNames?: Record<string, string> } = {}): FilterChip[] {
+  const chips: FilterChip[] = []
   if (filters.type) chips.push({ id: 'type', label: `Type: ${filters.type === 'ADJUST' ? 'COUNT' : filters.type}`, without: { ...filters, type: '' } })
   if (filters.from || filters.to) {
     const label =
@@ -113,14 +147,14 @@ export function filterChips(filters, { addedByNames } = {}) {
 }
 
 // "2026-10-28" → "10/28/2026"
-function formatDay(value) {
+function formatDay(value: string): string {
   return formatDate(`${value}T00:00:00Z`)
 }
 
 // Date range presets, as "YYYY-MM-DD" in the user's time zone.
-export function datePresets() {
-  const toInput = (date) => {
-    const pad = (n) => String(n).padStart(2, '0')
+export function datePresets(): { label: string; from: string; to: string }[] {
+  const toInput = (date: Date) => {
+    const pad = (n: number) => String(n).padStart(2, '0')
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
   }
   const now = new Date()
