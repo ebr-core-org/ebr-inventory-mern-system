@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -10,6 +10,7 @@ import { TRANSACTION_VIEW_PERMISSIONS, can, canAny } from '../../utils/permissio
 import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
+import type { Dashboard, User } from '../../api/types'
 import alertIcon from '../../assets/icons/alert-triangle.svg'
 import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
@@ -18,13 +19,20 @@ import './DashboardPage.css'
 // Changes from other PCs that land within this window cause a single re-fetch.
 const LIVE_REFRESH_DELAY_MS = 500
 
+// The last finished request (see reloadKey).
+interface DashboardResponse {
+  key: number | null
+  data: Dashboard | null
+  error: string
+}
+
 // Home page for every signed-in user: today's movement, reservations and stock for the cost
 // center, and the latest entries. The API leaves out what the user can't see.
 export default function DashboardPage() {
   const { user } = useAuth()
   const [reloadKey, setReloadKey] = useState(0)
   // The last finished request; it's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<DashboardResponse>({ key: null, data: null, error: '' })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -38,7 +46,7 @@ export default function DashboardPage() {
     return () => controller.abort()
   }, [reloadKey])
 
-  const timer = useRef(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(timer.current), [])
   useLiveUpdates(() => {
     clearTimeout(timer.current)
@@ -83,11 +91,11 @@ export default function DashboardPage() {
   )
 }
 
-function StatTiles({ data, user }) {
+function StatTiles({ data, user }: { data: Dashboard; user: User | null }) {
   const { stock, today, reservations } = data
   const day = todayInputValue()
   // Today's IN or OUT entries on the Transactions page, for users who can open it.
-  const todayEntries = (type) =>
+  const todayEntries = (type: string) =>
     canAny(user, TRANSACTION_VIEW_PERMISSIONS) ? `/transactions?${new URLSearchParams({ type, from: day, to: day })}` : null
   const canFilterStock = can(user, 'viewItems') && can(user, 'viewItemStock')
 
@@ -158,7 +166,15 @@ function StatTiles({ data, user }) {
 }
 
 // label · value · detail. With `to`, the whole tile links to the page behind the number.
-function StatTile({ label, value, detail, to }) {
+interface StatTileProps {
+  label: ReactNode
+  value: ReactNode
+  detail?: ReactNode
+  // The page behind the number, or null for no link.
+  to?: string | null
+}
+
+function StatTile({ label, value, detail, to }: StatTileProps) {
   const body = (
     <>
       <span className="stat-label">{label}</span>
@@ -175,7 +191,7 @@ function StatTile({ label, value, detail, to }) {
   )
 }
 
-function RecentEntries({ entries }) {
+function RecentEntries({ entries }: { entries: NonNullable<Dashboard['recent']> }) {
   return (
     <section className="table-card dashboard-card" aria-labelledby="dashboard-recent">
       <header className="dashboard-card-header">

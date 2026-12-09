@@ -1,6 +1,7 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useState, type KeyboardEvent, type ReactNode, type Ref } from 'react'
 import { searchItems } from '../../api/items'
 import { formatNumber } from '../../utils/format'
+import type { CostCenter, Item } from '../../api/types'
 import '../../components/ui/TextField.css'
 import './ItemCodePicker.css'
 
@@ -10,6 +11,23 @@ const SEARCH_DELAY_MS = 200
 // brand or type), so each match shows its ID, brand and type, and the user picks the exact one.
 // hideLabel keeps the label for screen readers only (BRR template lines); hint is optional.
 // costCenter: search that cost center instead of the one on screen (Stock Transfer).
+interface ItemCodePickerProps {
+  // What's typed in the box.
+  value: string
+  onChange: (text: string) => void
+  // The picked item, or null while none is picked.
+  selected: Item | null | undefined
+  onSelect: (item: Item) => void
+  error?: ReactNode
+  hint?: ReactNode
+  inputRef?: Ref<HTMLInputElement>
+  label?: string
+  hideLabel?: boolean
+  required?: boolean
+  placeholder?: string
+  costCenter?: CostCenter
+}
+
 export default function ItemCodePicker({
   value,
   onChange,
@@ -23,11 +41,11 @@ export default function ItemCodePicker({
   required = true,
   placeholder = 'Start typing an item description',
   costCenter,
-}) {
+}: ItemCodePickerProps) {
   const id = useId()
   const listId = `${id}-list`
   // Matches for the last finished search; stale while the user keeps typing.
-  const [found, setFound] = useState({ query: '', items: [] })
+  const [found, setFound] = useState<{ query: string; items: Item[] }>({ query: '', items: [] })
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
 
@@ -54,12 +72,12 @@ export default function ItemCodePicker({
     }
   }, [query, selected, costCenter])
 
-  function choose(item) {
+  function choose(item: Item) {
     onSelect(item)
     setIsOpen(false)
   }
 
-  function handleKeyDown(event) {
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (!isOpen || !results.length) return
     if (event.key === 'ArrowDown') {
       event.preventDefault()

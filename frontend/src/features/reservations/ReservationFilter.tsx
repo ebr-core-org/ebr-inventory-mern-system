@@ -1,10 +1,17 @@
 import FilterPopover from '../../components/filters/FilterPopover'
 import { formatNumber } from '../../utils/format'
-import { DUE_OPTIONS, EMPTY_RESERVATION_FILTERS, countReservationFilters } from './reservationFilters'
+import { DUE_OPTIONS, EMPTY_RESERVATION_FILTERS, countReservationFilters, type ReservationFilters } from './reservationFilters'
+import type { ReservationList } from '../../api/types'
 
 // Reservations page filter: when the reservation is needed. counts: from the last
 // page load (they follow the search, not the filter).
-export default function ReservationFilter({ filters, counts, onApply }) {
+interface ReservationFilterProps {
+  filters: ReservationFilters
+  counts: ReservationList['counts'] | undefined
+  onApply: (filters: ReservationFilters) => void
+}
+
+export default function ReservationFilter({ filters, counts, onApply }: ReservationFilterProps) {
   return (
     <FilterPopover
       value={filters}
