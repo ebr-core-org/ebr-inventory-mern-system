@@ -4,11 +4,12 @@
 const STORAGE_KEY = 'ebr.views'
 const REMEMBERED_PATHS = ['/transactions', '/reservations', '/items', '/activity']
 
-let views = load()
+let views: Record<string, string> = load()
 
-function load() {
+function load(): Record<string, string> {
   try {
-    return JSON.parse(sessionStorage.getItem(STORAGE_KEY)) ?? {}
+    // getItem gives null when nothing is stored, and JSON.parse(null) is null.
+    return JSON.parse(sessionStorage.getItem(STORAGE_KEY) as string) ?? {}
   } catch {
     return {}
   }
@@ -22,7 +23,7 @@ function save() {
   }
 }
 
-export function rememberView(pathname, search) {
+export function rememberView(pathname: string, search: string) {
   if (!REMEMBERED_PATHS.includes(pathname)) return
   const params = new URLSearchParams(search)
   params.delete('page')
@@ -33,7 +34,7 @@ export function rememberView(pathname, search) {
 }
 
 // The path with its remembered filters, for links to that page.
-export function viewPath(pathname) {
+export function viewPath(pathname: string): string {
   const query = views[pathname]
   return query ? `${pathname}?${query}` : pathname
 }
