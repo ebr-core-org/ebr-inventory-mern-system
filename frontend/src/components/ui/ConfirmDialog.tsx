@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import Button from './Button'
 import alertIcon from '../../assets/icons/alert-triangle.svg'
 import Icon from './Icon'
@@ -8,6 +8,19 @@ import './ConfirmDialog.css'
 // Render it only while it should be open. tone: 'danger' (red confirm button) or 'primary'.
 // Without onConfirm it's a plain warning with one button (cancelLabel) that closes it.
 // warning: shows a yellow "Warning" label above the title.
+interface ConfirmDialogProps {
+  title: ReactNode
+  message: ReactNode
+  confirmLabel?: ReactNode
+  cancelLabel?: ReactNode
+  tone?: 'danger' | 'primary'
+  warning?: boolean
+  onConfirm?: () => void
+  onCancel: () => void
+  isBusy?: boolean
+  error?: ReactNode
+}
+
 export default function ConfirmDialog({
   title,
   message,
@@ -19,12 +32,12 @@ export default function ConfirmDialog({
   onCancel,
   isBusy = false,
   error,
-}) {
-  const ref = useRef(null)
+}: ConfirmDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
   useEffect(() => {
-    const dialog = ref.current
+    const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])

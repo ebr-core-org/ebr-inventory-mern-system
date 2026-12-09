@@ -5,7 +5,7 @@ import Icon from './Icon'
 import './CopyButton.css'
 
 // Small icon button that copies `text`. It turns into a check with "Copied" for a moment.
-export default function CopyButton({ text, label = `Copy ${text}` }) {
+export default function CopyButton({ text, label = `Copy ${text}` }: { text: string; label?: string }) {
   const { isCopied, copy } = useCopy()
 
   return (

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import Button from './Button'
 import { todayInputValue } from '../../utils/format'
 import './ConfirmDialog.css'
@@ -6,6 +6,19 @@ import './TextField.css'
 
 // Modal date picker, e.g. before opening a report (design screens 05 / 07).
 // Render it only while it should be open. onConfirm gets "YYYY-MM-DD".
+interface PickDateDialogProps {
+  title: ReactNode
+  subtitle?: ReactNode
+  // "YYYY-MM-DD"; today when left out.
+  initialDate?: string
+  label?: ReactNode
+  confirmLabel?: ReactNode
+  isBusy?: boolean
+  error?: ReactNode
+  onConfirm: (date: string) => void
+  onCancel: () => void
+}
+
 export default function PickDateDialog({
   title,
   subtitle,
@@ -16,19 +29,19 @@ export default function PickDateDialog({
   error,
   onConfirm,
   onCancel,
-}) {
-  const ref = useRef(null)
+}: PickDateDialogProps) {
+  const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const dateId = useId()
   const [date, setDate] = useState(initialDate || todayInputValue())
 
   useEffect(() => {
-    const dialog = ref.current
+    const dialog = ref.current!
     dialog.showModal()
     return () => dialog.close()
   }, [])
 
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (date) onConfirm(date)
   }

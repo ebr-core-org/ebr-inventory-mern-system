@@ -1,6 +1,17 @@
-import { useId } from 'react'
+import { useId, type ComponentProps, type ReactNode } from 'react'
 import Icon from './Icon'
 import './TextField.css'
+
+// ComponentProps includes ref (React 19 passes it as a prop; it lands on the <input>).
+interface TextFieldProps extends ComponentProps<'input'> {
+  label?: ReactNode
+  hint?: ReactNode
+  error?: ReactNode
+  // Shown inside the field's right end, e.g. a button.
+  endAdornment?: ReactNode
+  // An SVG from assets/icons, shown inside the field's right end.
+  endIcon?: string
+}
 
 export default function TextField({
   label,
@@ -11,7 +22,7 @@ export default function TextField({
   required,
   className = '',
   ...inputProps
-}) {
+}: TextFieldProps) {
   const id = useId()
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined
 
