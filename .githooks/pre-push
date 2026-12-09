@@ -1,7 +1,7 @@
 #!/bin/sh
-# Runs the fast tests before every push (a few seconds): the backend unit tests, which include the
-# frontend/backend contract test, and the frontend tests. No database is used. The slower backend
-# integration tests run in CI on every PR.
+# Runs the fast checks before every push (a few seconds): the TypeScript type check, the backend
+# unit tests (which include the frontend/backend contract test) and the frontend tests. No database
+# is used. The slower backend integration tests run in CI on every PR.
 #
 # Turn it on once per clone:   git config core.hooksPath .githooks
 # Skip it once (emergencies):  git push --no-verify
@@ -21,12 +21,14 @@ run() {
   (cd "$root/$dir" && npm "$@" --silent) || failed="$failed $dir"
 }
 
+run backend run typecheck
 run backend run test:unit
+run frontend run typecheck
 run frontend test
 
 if [ -n "$failed" ]; then
   echo ""
-  echo "pre-push: tests failed in:$failed. Fix them before pushing (or git push --no-verify to skip)."
+  echo "pre-push: checks failed in:$failed. Fix them before pushing (or git push --no-verify to skip)."
   exit 1
 fi
 echo "pre-push: all fast tests passed."

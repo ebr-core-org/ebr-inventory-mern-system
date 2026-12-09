@@ -30,11 +30,12 @@ jobs:
           path: ~/.cache/mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - run: npm ci
+      - run: npm run typecheck
       # Tests only ever use a throwaway in-memory database: no secrets or real MONGO_URI here.
       - run: npm run test:cov
 
   frontend:
-    name: Frontend lint, tests and build
+    name: Frontend lint, types, tests and build
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -48,6 +49,7 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run typecheck
       # Simulated browser (jsdom) only: no server or database.
       - run: npm test
       - run: npm run build

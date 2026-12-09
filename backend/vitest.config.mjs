@@ -9,19 +9,19 @@ export default defineConfig({
     setupFiles: ['test/setup/env.js'],
     coverage: {
       provider: 'v8',
-      include: ['src/**/*.js'],
+      include: ['src/**/*.{js,ts}'],
       reporter: ['text-summary', 'html'],
     },
     projects: [
       {
         extends: true,
-        test: { name: 'unit', include: ['test/unit/**/*.test.js'] },
+        test: { name: 'unit', include: ['test/unit/**/*.test.{js,ts}'] },
       },
       {
         extends: true,
         test: {
           name: 'integration',
-          include: ['test/integration/**/*.test.js'],
+          include: ['test/integration/**/*.test.{js,ts}'],
           globalSetup: ['test/setup/globalSetup.js'],
           // One worker: every file shares the one in-memory replica set and clears it between tests.
           fileParallelism: false,
