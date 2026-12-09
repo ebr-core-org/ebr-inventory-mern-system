@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import api from '../../api/client'
 import * as authApi from '../../api/auth'
 import { forgetViews } from '../../utils/rememberedViews'
-import { AuthContext } from './AuthContext'
+import { AuthContext, type AuthValue } from './AuthContext'
+import type { User } from '../../api/types'
 
-export default function AuthProvider({ children }) {
-  const [user, setUser] = useState(null)
+export default function AuthProvider({ children }: { children: ReactNode }) {
+  const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
   // Restore the session from the httpOnly cookie on first load.
@@ -27,7 +28,7 @@ export default function AuthProvider({ children }) {
     return () => api.interceptors.response.eject(id)
   }, [])
 
-  const login = useCallback(async (userId, password) => {
+  const login = useCallback(async (userId: string, password: string) => {
     const loggedIn = await authApi.login(userId, password)
     // The next user starts with no filters.
     forgetViews()
@@ -44,7 +45,7 @@ export default function AuthProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ user, isLoading, login, logout }), [user, isLoading, login, logout])
+  const value = useMemo<AuthValue>(() => ({ user, isLoading, login, logout }), [user, isLoading, login, logout])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

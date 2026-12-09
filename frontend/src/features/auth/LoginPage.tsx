@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import Logo from '../../components/ui/Logo'
@@ -11,18 +11,34 @@ import Icon from '../../components/ui/Icon'
 import './LoginPage.css'
 
 // 75 → "1:15"
-const countdown = (seconds) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+
+// The errors shown under the fields.
+interface FieldErrors {
+  userId?: string
+  password?: string
+}
+
+// A failed login (an axios error). 429: too many attempts, with how long to wait.
+interface LoginError {
+  response?: { status?: number; data?: { retryAfter?: number } }
+}
+
+// Where ProtectedRoute sent the user from (location.state).
+interface LoginState {
+  from?: { pathname?: string }
+}
 
 export default function LoginPage() {
   const { user, login } = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const redirectTo = location.state?.from?.pathname || '/'
+  const redirectTo = (location.state as LoginState | null)?.from?.pathname || '/'
 
   const [userId, setUserId] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
-  const [fieldErrors, setFieldErrors] = useState({})
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
   const [formError, setFormError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   // After too many failed logins the server asks to wait; Log in stays off until then.
@@ -47,9 +63,9 @@ export default function LoginPage() {
 
   if (user) return <Navigate to={redirectTo} replace />
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const errors = {}
+    const errors: FieldErrors = {}
     if (!userId.trim()) errors.userId = 'Enter your username'
     if (!password) errors.password = 'Enter your password'
     setFieldErrors(errors)
@@ -60,7 +76,8 @@ export default function LoginPage() {
     try {
       await login(userId.trim(), password)
       navigate(redirectTo, { replace: true })
-    } catch (err) {
+    } catch (caught) {
+      const err = caught as LoginError
       const retryAfter = err.response?.status === 429 ? Number(err.response.data?.retryAfter) : 0
       if (retryAfter > 0) {
         const current = Date.now()

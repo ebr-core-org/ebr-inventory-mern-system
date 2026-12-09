@@ -1,13 +1,14 @@
-import { useCallback, useLayoutEffect, useMemo, useState } from 'react'
+import { useCallback, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { setRequestCostCenter } from '../../api/client'
 import { DEFAULT_COST_CENTER, isCostCenter, userCostCenters } from '../../utils/costCenters'
 import { useAuth } from '../auth/useAuth'
-import { CostCenterContext } from './CostCenterContext'
+import { CostCenterContext, type CostCenterValue } from './CostCenterContext'
+import type { CostCenter } from '../../api/types'
 
 // The last choice, per PC.
 const STORAGE_KEY = 'ebr.costCenter'
 
-function loadChoice() {
+function loadChoice(): CostCenter {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
     return isCostCenter(saved) ? saved : DEFAULT_COST_CENTER
@@ -19,10 +20,11 @@ function loadChoice() {
 // The cost center whose data the pages show. Admins switch between all of them in the sidebar;
 // warehouse users and encoders between the ones assigned to them (the server enforces it too).
 // allowed: the cost centers the user may pick (and transfer stock between).
-export default function CostCenterProvider({ children }) {
+export default function CostCenterProvider({ children }: { children: ReactNode }) {
   const { user } = useAuth()
   const allowedKey = userCostCenters(user).join()
-  const allowed = useMemo(() => (allowedKey ? allowedKey.split(',') : []), [allowedKey])
+  // The key is made of CostCenter values, so its parts are too.
+  const allowed = useMemo(() => (allowedKey ? (allowedKey.split(',') as CostCenter[]) : []), [allowedKey])
   const canSwitch = allowed.length > 1
   const [choice, setChoice] = useState(loadChoice)
   // A saved choice the user no longer has access to falls back to their first cost center.
@@ -33,7 +35,7 @@ export default function CostCenterProvider({ children }) {
     setRequestCostCenter(costCenter)
   }, [costCenter])
 
-  const setCostCenter = useCallback((value) => {
+  const setCostCenter = useCallback((value: CostCenter) => {
     setChoice(value)
     try {
       localStorage.setItem(STORAGE_KEY, value)
@@ -42,7 +44,7 @@ export default function CostCenterProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(
+  const value = useMemo<CostCenterValue>(
     () => ({ costCenter, allowed, canSwitch, setCostCenter }),
     [costCenter, allowed, canSwitch, setCostCenter],
   )

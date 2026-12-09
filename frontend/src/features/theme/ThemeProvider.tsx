@@ -1,16 +1,16 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from 'react'
-import { ThemeContext } from './ThemeContext'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
+import { ThemeContext, type Theme, type ThemeValue } from './ThemeContext'
 
 // The last choice, per PC. index.html reads the same key before first paint, so keep them in sync.
 const STORAGE_KEY = 'ebr.theme'
-const THEMES = ['light', 'dark']
+const THEMES: Theme[] = ['light', 'dark']
 const DARK_QUERY = '(prefers-color-scheme: dark)'
 
 // null: nothing picked yet.
-function loadChoice() {
+function loadChoice(): Theme | null {
   try {
     const saved = localStorage.getItem(STORAGE_KEY)
-    return THEMES.includes(saved) ? saved : null
+    return THEMES.includes(saved as Theme) ? (saved as Theme) : null
   } catch {
     return null
   }
@@ -22,15 +22,15 @@ function systemIsDark() {
 
 // Light / dark theme. Follows the OS setting, live, until the user picks one. The theme is applied
 // as data-theme on <html>; tokens.css holds the colours for each.
-export default function ThemeProvider({ children }) {
+export default function ThemeProvider({ children }: { children: ReactNode }) {
   const [choice, setChoice] = useState(loadChoice)
   const [isSystemDark, setIsSystemDark] = useState(systemIsDark)
-  const theme = choice ?? (isSystemDark ? 'dark' : 'light')
+  const theme: Theme = choice ?? (isSystemDark ? 'dark' : 'light')
 
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return undefined
     const query = window.matchMedia(DARK_QUERY)
-    const onChange = (event) => setIsSystemDark(event.matches)
+    const onChange = (event: MediaQueryListEvent) => setIsSystemDark(event.matches)
     query.addEventListener('change', onChange)
     return () => query.removeEventListener('change', onChange)
   }, [])
@@ -40,7 +40,7 @@ export default function ThemeProvider({ children }) {
     document.documentElement.dataset.theme = theme
   }, [theme])
 
-  const setTheme = useCallback((value) => {
+  const setTheme = useCallback((value: Theme) => {
     setChoice(value)
     try {
       localStorage.setItem(STORAGE_KEY, value)
@@ -49,7 +49,7 @@ export default function ThemeProvider({ children }) {
     }
   }, [])
 
-  const value = useMemo(() => ({ theme, setTheme }), [theme, setTheme])
+  const value = useMemo<ThemeValue>(() => ({ theme, setTheme }), [theme, setTheme])
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
 }
