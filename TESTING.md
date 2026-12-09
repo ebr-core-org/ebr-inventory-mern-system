@@ -107,6 +107,7 @@ The code is moving from JavaScript to TypeScript **one file at a time**. `.js`/`
 - `npm run typecheck` (in `backend/` or `frontend/`) runs `tsc`, which only checks and never writes files. Vite still builds the frontend.
 - A conversion PR renames files and adds types, with **no logic changes**. Refactors go in their own PR.
 - If a type is unclear, use `any` with a `// TODO(ts)` comment rather than changing runtime code to please the compiler.
+- `frontend/src/api/types.ts` describes what the API sends back (from the backend's models and controllers). When a backend response changes, update it in the same PR.
 - Backend: no `.ts` file runs in production yet. The first backend conversion PR also decides how `.ts` runs (build step or Node type stripping), and checks that `src/app.js` still finds `frontend/dist`.
 
 ## Branches and releases
