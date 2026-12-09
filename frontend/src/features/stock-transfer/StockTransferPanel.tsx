@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode, type Ref } from 'react'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
 import SidePanel from '../../components/ui/SidePanel'
@@ -19,7 +19,11 @@ import {
   outQtyChange,
   totals,
   validateTransfer,
+  type Side,
+  type TransferErrors,
+  type TransferLine,
 } from './transferLines'
+import type { CostCenter, Item } from '../../api/types'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import checkIcon from '../../assets/icons/check-circle.svg'
 import chevronIcon from '../../assets/icons/chevron-down.svg'
@@ -30,26 +34,26 @@ import '../add-transaction/ReceivingReportPanel.css'
 import './StockTransferPanel.css'
 
 
-const describe = (item) => [item.itemId, item.brand, item.category].filter(Boolean).join(' · ')
+const describe = (item: Item) => [item.itemId, item.brand, item.category].filter(Boolean).join(' · ')
 
 // Moves stock between two of the user's cost centers: every line is an OUT on the item picked in
 // From and an IN on the item picked in To, saved together (backend transfers.controller.js). Each
 // side has its own quantity (e.g. 1 box out, 12 pcs in); Qty in copies Qty out until it's typed.
 // Items are never created here; both sides must already exist.
-export default function StockTransferPanel({ onClose, onSaved }) {
+export default function StockTransferPanel({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { costCenter, allowed } = useCostCenter()
   const options = COST_CENTERS.filter((c) => allowed.includes(c.value))
-  const [from, setFrom] = useState(costCenter)
-  const [to, setTo] = useState(() => allowed.find((c) => c !== costCenter) ?? '')
+  const [from, setFrom] = useState<Side>(costCenter)
+  const [to, setTo] = useState<Side>(() => allowed.find((c) => c !== costCenter) ?? '')
   const [date, setDate] = useState(todayInputValue)
   const [reference, setReference] = useState('')
   const [notes, setNotes] = useState('')
   const [lines, setLines] = useState(() => [emptyLine()])
-  const [errors, setErrors] = useState({ lines: {} })
+  const [errors, setErrors] = useState<TransferErrors>({ lines: {} })
   const [successMessage, setSuccessMessage] = useState('')
-  const [confirm, setConfirm] = useState(null) // { isBusy, error }
+  const [confirm, setConfirm] = useState<{ isBusy: boolean; error: string } | null>(null)
   const [confirmClose, setConfirmClose] = useState(false)
-  const fromRef = useRef(null)
+  const fromRef = useRef<HTMLSelectElement>(null)
 
   useEffect(() => {
     fromRef.current?.focus()
@@ -62,25 +66,25 @@ export default function StockTransferPanel({ onClose, onSaved }) {
   // From items that would go below 0 after this transfer.
   const negativeItems = negativeCount(lines)
 
-  function updateLine(key, changes) {
+  function updateLine(key: number, changes: Partial<TransferLine>) {
     setLines((list) => list.map((line) => (line.key === key ? { ...line, ...changes } : line)))
     setErrors((e) => ({ ...e, lines: { ...e.lines, [key]: undefined } }))
   }
 
-  function setOutQty(line, text) {
+  function setOutQty(line: TransferLine, text: string) {
     updateLine(line.key, outQtyChange(line, text))
   }
 
-  function setInQty(line, text) {
+  function setInQty(line: TransferLine, text: string) {
     updateLine(line.key, inQtyChange(line, text))
   }
 
-  function removeLine(key) {
+  function removeLine(key: number) {
     setLines((list) => (list.length > 1 ? list.filter((line) => line.key !== key) : [emptyLine()]))
   }
 
   // A new From or To cost center clears that side's items; the other side's swaps them (transferLines.js).
-  function changeSide(side, value) {
+  function changeSide(side: 'from' | 'to', value: CostCenter) {
     const next = sideChanged({ from, to, lines }, side, value)
     setFrom(next.from)
     setTo(next.to)
@@ -94,7 +98,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
     return isValid(next)
   }
 
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSuccessMessage('')
     if (validate()) setConfirm({ isBusy: false, error: '' })
@@ -104,14 +108,15 @@ export default function StockTransferPanel({ onClose, onSaved }) {
     setConfirm({ isBusy: true, error: '' })
     try {
       await createTransfer({
-        fromCostCenter: from,
-        toCostCenter: to,
+        // validate() has checked both cost centers and every line's items.
+        fromCostCenter: from as CostCenter,
+        toCostCenter: to as CostCenter,
         date,
         reference: reference.trim(),
         notes: notes.trim(),
         lines: filledLines.map((l) => ({
-          fromItemId: l.fromItem._id,
-          toItemId: l.toItem._id,
+          fromItemId: l.fromItem!._id,
+          toItemId: l.toItem!._id,
           outQuantity: Number(l.outQty),
           inQuantity: Number(l.inQty),
         })),
@@ -227,7 +232,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
                     hideLabel
                     required={false}
                     placeholder="Item description or ID"
-                    costCenter={from}
+                    costCenter={from as CostCenter}
                     value={line.fromText}
                     selected={line.fromItem}
                     onChange={(text) => updateLine(line.key, { fromText: text, fromItem: null })}
@@ -269,7 +274,7 @@ export default function StockTransferPanel({ onClose, onSaved }) {
                     hideLabel
                     required={false}
                     placeholder="Item description or ID"
-                    costCenter={to}
+                    costCenter={to as CostCenter}
                     value={line.toText}
                     selected={line.toItem}
                     onChange={(text) => updateLine(line.key, { toText: text, toItem: null })}
@@ -370,7 +375,14 @@ export default function StockTransferPanel({ onClose, onSaved }) {
   )
 }
 
-function QtyInput({ label, placeholder, value, onChange }) {
+interface QtyInputProps {
+  label: string
+  placeholder: string
+  value: string
+  onChange: (text: string) => void
+}
+
+function QtyInput({ label, placeholder, value, onChange }: QtyInputProps) {
   return (
     <input
       type="number"
@@ -386,7 +398,16 @@ function QtyInput({ label, placeholder, value, onChange }) {
   )
 }
 
-function CostCenterSelect({ ref, label, value, options, onChange, hint }) {
+interface CostCenterSelectProps {
+  ref?: Ref<HTMLSelectElement>
+  label: string
+  value: Side
+  options: { value: CostCenter; label: string }[]
+  onChange: (value: CostCenter) => void
+  hint?: ReactNode
+}
+
+function CostCenterSelect({ ref, label, value, options, onChange, hint }: CostCenterSelectProps) {
   const id = useId()
   return (
     <div className="field">
@@ -399,8 +420,9 @@ function CostCenterSelect({ ref, label, value, options, onChange, hint }) {
           ref={ref}
           id={id}
           className="field-input field-select"
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
+          // Only null before the user's cost center is known; the panel opens after login.
+          value={value as string}
+          onChange={(e) => onChange(e.target.value as CostCenter)}
           aria-describedby={`${id}-hint`}
         >
           {options.map((c) => (

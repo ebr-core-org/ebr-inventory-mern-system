@@ -301,7 +301,8 @@ export interface TransactionInput {
 export interface TransactionChanges {
   date?: string
   type?: EntryType
-  quantity?: number
+  // The Edit form sends the typed text; the API parses it as a whole number.
+  quantity?: number | string
   customerName?: string
   neededBy?: string | null
   notes?: string

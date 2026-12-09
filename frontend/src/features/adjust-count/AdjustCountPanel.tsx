@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Button from '../../components/ui/Button'
 import SidePanel from '../../components/ui/SidePanel'
 import TextField from '../../components/ui/TextField'
@@ -14,34 +14,41 @@ import ItemCodePicker from '../add-transaction/ItemCodePicker'
 import checkIcon from '../../assets/icons/check-circle.svg'
 import Icon from '../../components/ui/Icon'
 import '../add-transaction/AddTransactionPanel.css'
+import type { AdjustPreview, Id, Item } from '../../api/types'
 import './AdjustCountPanel.css'
 
-const signed = (n) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
+type FieldName = 'item' | 'date' | 'count'
+
+const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
 
 // Admin: sets an item's balance to a physical count. The item's system balance on the count date
 // and its pending reservations (still on the shelf, so they're part of the count) are shown with
 // the difference the count will make. A count that matches is only logged as verified.
 // Stays open after each save, so a whole count sheet can be entered in a row.
-export default function AdjustCountPanel({ onClose, onSaved }) {
+export default function AdjustCountPanel({ onClose, onSaved }: { onClose: () => void; onSaved: (itemId: Id) => void }) {
   const { costCenter } = useCostCenter()
-  const idRef = useRef(null)
-  const codeRef = useRef(null)
-  const countRef = useRef(null)
+  const idRef = useRef<HTMLInputElement>(null)
+  const codeRef = useRef<HTMLInputElement>(null)
+  const countRef = useRef<HTMLInputElement>(null)
   const [idText, setIdText] = useState('')
   const [idState, setIdState] = useState({ looking: '', error: '' })
   const [codeText, setCodeText] = useState('')
-  const [item, setItem] = useState(null)
+  const [item, setItem] = useState<Item | null>(null)
   // Kept between saves: a count sheet is usually done on one day.
   const [date, setDate] = useState(todayInputValue)
   const [count, setCount] = useState('')
   const [notes, setNotes] = useState('')
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState<Partial<Record<FieldName, string>>>({})
   const [formError, setFormError] = useState('')
   const [successMessage, setSuccessMessage] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   // The last finished preview for `${item._id}|${date}|${refresh}`.
   const [refresh, setRefresh] = useState(0)
-  const [preview, setPreview] = useState({ key: '', data: null, error: '' })
+  const [preview, setPreview] = useState<{ key: string; data: AdjustPreview | null; error: string }>({
+    key: '',
+    data: null,
+    error: '',
+  })
   const previewKey = item && date ? `${item._id}|${date}|${refresh}` : ''
 
   useEffect(() => {
@@ -51,7 +58,8 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
   useEffect(() => {
     if (!previewKey) return
     const controller = new AbortController()
-    getAdjustPreview(item._id, date, { signal: controller.signal })
+    // previewKey is only set while an item is picked.
+    getAdjustPreview(item!._id, date, { signal: controller.signal })
       .then((data) => setPreview({ key: previewKey, data, error: '' }))
       .catch((err) => {
         if (!controller.signal.aborted) {
@@ -66,10 +74,10 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
     if (item && (reconnected || itemId === item._id)) setRefresh((r) => r + 1)
   })
 
-  const current = preview.key === previewKey ? preview : { data: null, error: '' }
+  const current: { data: AdjustPreview | null; error: string } = preview.key === previewKey ? preview : { data: null, error: '' }
   const isLoadingPreview = Boolean(previewKey) && preview.key !== previewKey
 
-  function clearError(name) {
+  function clearError(name: FieldName) {
     setErrors((e) => ({ ...e, [name]: undefined }))
   }
 
@@ -90,21 +98,21 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
     }
   }
 
-  function handleIdChange(text) {
+  function handleIdChange(text: string) {
     setIdText(text)
     setIdState({ looking: '', error: '' })
     setItem(null)
     setCodeText('')
   }
 
-  function handleCodeChange(text) {
+  function handleCodeChange(text: string) {
     setCodeText(text)
     setItem(null)
     setIdText('')
     clearError('item')
   }
 
-  function handleSelect(picked) {
+  function handleSelect(picked: Item) {
     setItem(picked)
     setCodeText(picked.code)
     setIdText(picked.itemId ?? '')
@@ -117,12 +125,12 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
   const data = current.data
   // The balance the count sets: what's on the shelf less what's reserved there.
   const newBalance = data && hasCount ? counted - data.reserved : null
-  const difference = newBalance === null ? null : newBalance - data.systemBalance
+  const difference = newBalance === null ? null : newBalance - data!.systemBalance
   const isFuture = date > todayInputValue()
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const nextErrors = {}
+    const nextErrors: Partial<Record<FieldName, string>> = {}
     if (!item) nextErrors.item = 'Pick an item'
     if (!date) nextErrors.date = 'Enter the count date'
     else if (isFuture) nextErrors.date = 'The count date can’t be in the future'
@@ -133,14 +141,14 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
 
     setIsSaving(true)
     try {
-      const result = await adjustToCount({ itemId: item._id, date, countedQuantity: counted, notes })
-      const name = `${item.itemId} ${item.code}`
+      const result = await adjustToCount({ itemId: item!._id, date, countedQuantity: counted, notes })
+      const name = `${item!.itemId} ${item!.code}`
       setSuccessMessage(
         result.verified
           ? `${name}: the count matches the system balance. It was logged as verified.`
-          : `${name}: balance set to ${formatNumber(result.transaction.endingBalance)} (${signed(result.transaction.adjustment)}).`,
+          : `${name}: balance set to ${formatNumber(result.transaction!.endingBalance)} (${signed(result.transaction!.adjustment!)}).`,
       )
-      if (!result.verified) onSaved(item._id)
+      if (!result.verified) onSaved(item!._id)
       setItem(null)
       setIdText('')
       setCodeText('')
@@ -291,9 +299,9 @@ export default function AdjustCountPanel({ onClose, onSaved }) {
               ) : (
                 <>
                   <span className={newBalance < 0 ? 'is-negative' : ''}>{formatNumber(newBalance)}</span>
-                  {data.reserved > 0 && (
+                  {data!.reserved > 0 && (
                     <span className="item-details-math">
-                      {formatNumber(counted)} − {formatNumber(data.reserved)} reserved
+                      {formatNumber(counted)} − {formatNumber(data!.reserved)} reserved
                     </span>
                   )}
                 </>

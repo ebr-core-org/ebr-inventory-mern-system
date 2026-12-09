@@ -23,12 +23,31 @@ import { applyParamChanges } from '../../utils/params'
 import plusIcon from '../../assets/icons/plus.svg'
 import searchIcon from '../../assets/icons/search.svg'
 import Icon from '../../components/ui/Icon'
+import type { Filters } from '../../utils/filters'
+import type { FullItem, Id, LedgerEntry, TransactionList } from '../../api/types'
 import './TransactionsPage.css'
 
 const PAGE_SIZE = 10
 const SEARCH_DELAY_MS = 300
 // Saves from other PCs that land within this window cause a single re-fetch.
 const LIVE_REFRESH_DELAY_MS = 300
+
+// The last finished request; view is the URL it was for.
+interface ListResponse {
+  key: string | null
+  view?: string
+  data: TransactionList | null
+  error: string
+}
+
+type Panel = 'item' | 'transaction' | 'transfer' | 'details'
+
+// Live updates waiting for the next re-fetch.
+interface PendingLive {
+  itemIds: Set<string | undefined>
+  everything: boolean
+  timer: ReturnType<typeof setTimeout> | undefined
+}
 
 export default function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
@@ -42,15 +61,15 @@ export default function TransactionsPage() {
   const [searchText, setSearchText] = useState(search)
   const [reloadKey, setReloadKey] = useState(0)
   // The last finished request. It's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<ListResponse>({ key: null, data: null, error: '' })
   const [error, setError] = useState('')
 
-  const [collapsed, setCollapsed] = useState(() => new Set())
-  const [expandedEntries, setExpandedEntries] = useState(() => new Map())
-  const [loadingAll, setLoadingAll] = useState(null)
+  const [collapsed, setCollapsed] = useState(() => new Set<Id>())
+  const [expandedEntries, setExpandedEntries] = useState(() => new Map<Id, LedgerEntry[]>())
+  const [loadingAll, setLoadingAll] = useState<Id | null>(null)
 
-  const [panel, setPanel] = useState(null) // 'item' | 'transaction' | 'transfer' | 'details' | null
-  const [selectedEntryId, setSelectedEntryId] = useState(null) // the 'details' panel's entry
+  const [panel, setPanel] = useState<Panel | null>(null)
+  const [selectedEntryId, setSelectedEntryId] = useState<Id | null>(null) // the 'details' panel's entry
   const { user } = useAuth()
   const canAddItems = can(user, 'addItems')
   // Stock Transfer needs two cost centers to move stock between (admins have all of them).
@@ -58,12 +77,12 @@ export default function TransactionsPage() {
   // viewTransactions alone is read-only: no Add Transaction or Stock Transfer.
   const canAddTransactions = can(user, 'addTransactions')
   const canTransfer = canAddTransactions && allowed.length > 1
-  const [itemsAddedThisSession, setItemsAddedThisSession] = useState([])
+  const [itemsAddedThisSession, setItemsAddedThisSession] = useState<FullItem[]>([])
   // Item description for the Add Item panel when it's opened from a search that found nothing.
   const [newItemCode, setNewItemCode] = useState('')
 
   const updateParams = useCallback(
-    (changes) => {
+    (changes: Record<string, string | string[] | null>) => {
       // A new page or search shows different items, so drop their "View all" lists.
       setExpandedEntries(new Map())
       setSearchParams(
@@ -109,12 +128,12 @@ export default function TransactionsPage() {
 
   // Live updates from other PCs: re-fetch the page once, and refresh any open
   // "View all" lists of the items that changed (all of them after a reconnect).
-  const expandedIdsRef = useRef([])
+  const expandedIdsRef = useRef<Id[]>([])
   useEffect(() => {
     expandedIdsRef.current = [...expandedEntries.keys()]
   }, [expandedEntries])
 
-  const pendingLive = useRef({ itemIds: new Set(), everything: false, timer: null })
+  const pendingLive = useRef<PendingLive>({ itemIds: new Set(), everything: false, timer: undefined })
   useEffect(() => () => clearTimeout(pendingLive.current.timer), [])
 
   useLiveUpdates(({ itemId, reconnected }) => {
@@ -125,7 +144,7 @@ export default function TransactionsPage() {
     clearTimeout(pending.timer)
     pending.timer = setTimeout(() => {
       const { itemIds, everything } = pending
-      pendingLive.current = { itemIds: new Set(), everything: false, timer: null }
+      pendingLive.current = { itemIds: new Set(), everything: false, timer: undefined }
 
       reload()
       for (const id of expandedIdsRef.current) {
@@ -142,7 +161,7 @@ export default function TransactionsPage() {
 
   // A reservation was confirmed out or cancelled here: re-fetch the page and the item's
   // "View all" list, if it's open (this tab skips its own live update).
-  function handleEntryChanged(itemId) {
+  function handleEntryChanged(itemId: Id) {
     reload()
     if (!expandedIdsRef.current.includes(itemId)) return
     getItemTransactions(itemId, entryFilters)
@@ -153,14 +172,14 @@ export default function TransactionsPage() {
   }
 
   const handleItemAdded = useCallback(
-    (item) => {
+    (item: FullItem) => {
       setItemsAddedThisSession((items) => [item, ...items])
       reload()
     },
     [reload],
   )
 
-  function toggleGroup(id) {
+  function toggleGroup(id: Id) {
     setCollapsed((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id)
@@ -169,7 +188,7 @@ export default function TransactionsPage() {
     })
   }
 
-  async function viewAll(id) {
+  async function viewAll(id: Id) {
     setLoadingAll(id)
     try {
       const { transactions } = await getItemTransactions(id, entryFilters)
@@ -181,7 +200,7 @@ export default function TransactionsPage() {
     }
   }
 
-  function showLess(id) {
+  function showLess(id: Id) {
     setExpandedEntries((prev) => {
       const next = new Map(prev)
       next.delete(id)
@@ -189,7 +208,7 @@ export default function TransactionsPage() {
     })
   }
 
-  function applyFilters(next) {
+  function applyFilters(next: Filters) {
     updateParams({ ...next, page: null })
   }
 
@@ -351,7 +370,7 @@ export default function TransactionsPage() {
             <footer className="table-footer">
               <span>
                 Showing {formatNumber(first)}–{formatNumber(last)} of {formatNumber(total)} items ·{' '}
-                {sort ? `by ${TRANSACTION_SORTS.find((o) => o.value === sort).label.toLowerCase()}` : 'most recent activity first'}
+                {sort ? `by ${TRANSACTION_SORTS.find((o) => o.value === sort)!.label.toLowerCase()}` : 'most recent activity first'}
               </span>
               <div className="table-pager">
                 <span className="table-page-count">
@@ -394,7 +413,7 @@ export default function TransactionsPage() {
       {panel === 'details' && (
         <TransactionDetailsPanel
           key={selectedEntryId}
-          transactionId={selectedEntryId}
+          transactionId={selectedEntryId!}
           onClose={closePanel}
           onChanged={handleEntryChanged}
         />

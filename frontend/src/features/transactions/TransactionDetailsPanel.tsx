@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useState, type FormEvent } from 'react'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -11,7 +11,9 @@ import { getTransaction, rollbackTransaction, updateTransaction } from '../../ap
 import { updateSlipDate } from '../../api/receiving'
 import { costCenterLabel } from '../../utils/costCenters'
 import { formatDate, formatNumber } from '../../utils/format'
-import ReservationDialogs from '../reservations/ReservationDialogs'
+import ReservationDialogs, { type ReservationAction } from '../reservations/ReservationDialogs'
+import type { SegmentedOption } from '../../components/ui/SegmentedControl'
+import type { EntryType, Id, SlipKind, TransactionChanges, TransactionDetails } from '../../api/types'
 import { useAuth } from '../auth/useAuth'
 import { can } from '../../utils/permissions'
 import { ROLE_LABELS } from '../../utils/roles'
@@ -19,14 +21,14 @@ import dotIn from '../../assets/icons/dot-in.svg'
 import dotOut from '../../assets/icons/dot-out.svg'
 import './TransactionDetailsPanel.css'
 
-const EDIT_TYPE_OPTIONS = [
+const EDIT_TYPE_OPTIONS: SegmentedOption<EntryType>[] = [
   { value: 'IN', label: 'IN', icon: dotIn, tone: 'in' },
   { value: 'OUT', label: 'OUT', icon: dotOut, tone: 'out' },
 ]
 const FORM_ID = 'txn-edit-form'
 
 // "2026-11-11T00:00:00.000Z" → "2026-11-11" for a date input.
-const toDayInput = (value) => (value ? String(value).slice(0, 10) : '')
+const toDayInput = (value: string | null | undefined) => (value ? String(value).slice(0, 10) : '')
 
 const dateTime = new Intl.DateTimeFormat('en-US', {
   month: '2-digit',
@@ -40,10 +42,30 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
 // Reservations also get Confirm out and Cancel reservation, and admins get Edit and Rollback on any
 // entry (Edit only changes the date of the balance forwarded, which can't be rolled back).
 // onChanged(itemId) runs after each.
-export default function TransactionDetailsPanel({ transactionId, onClose, onChanged }) {
+// The Edit form's fields, as typed. type: IN or OUT (a reservation's isn't sent).
+interface EditFormValues {
+  date: string
+  type: EntryType
+  quantity: string
+  customerName: string
+  neededBy: string
+  notes: string
+}
+
+interface TransactionDetailsPanelProps {
+  transactionId: Id
+  onClose: () => void
+  onChanged?: (itemId: Id) => void
+}
+
+export default function TransactionDetailsPanel({ transactionId, onClose, onChanged }: TransactionDetailsPanelProps) {
   const { user } = useAuth()
   // The last finished request; it's loading while that isn't the current one.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<{ key: string | null; data: TransactionDetails | null; error: string }>({
+    key: null,
+    data: null,
+    error: '',
+  })
   const [reloadKey, setReloadKey] = useState(0)
 
   const requestKey = `${transactionId}|${reloadKey}`
@@ -59,68 +81,70 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
   }, [transactionId, requestKey])
 
   const isLoading = response.key !== requestKey
-  const { transaction: t, receiving, transfer } = (!isLoading && response.data) || {}
+  const { transaction: t, receiving, transfer } = ((!isLoading && response.data) || {}) as Partial<TransactionDetails>
   const isReserved = t?.type === 'RESERVE'
   const isCount = t?.type === 'ADJUST'
   const isBalanceForwarded = Boolean(t?.isBalanceForwarded)
-  const canRollback = user.role === 'admin' && t && !isBalanceForwarded
-  const canEdit = user.role === 'admin' && t && !isCount
+  // Only logged-in users reach the Transactions page.
+  const canRollback = user!.role === 'admin' && t && !isBalanceForwarded
+  const canEdit = user!.role === 'admin' && t && !isCount
   // Users with only viewTransactions see reservations but can't confirm or cancel them.
   const canManageReservation = isReserved && can(user, 'addTransactions')
 
-  const [dialog, setDialog] = useState(null) // 'release' | 'cancel' | 'rollback' | 'slipDate' | null
+  const [dialog, setDialog] = useState<ReservationAction | 'rollback' | 'slipDate' | null>(null)
   const [rollback, setRollback] = useState({ isBusy: false, error: '' })
   const [slipDate, setSlipDate] = useState({ isBusy: false, error: '' })
   // Admins move a whole slip to another date; its entries can't change date one by one.
-  const canChangeSlipDate = user.role === 'admin' && Boolean(receiving)
+  const canChangeSlipDate = user!.role === 'admin' && Boolean(receiving)
   const slipName = receiving?.kind === 'OUT' ? 'batch out' : 'receiving report'
-  const [edit, setEdit] = useState(null) // { form, isBusy, error } while editing
+  const [edit, setEdit] = useState<{ form: EditFormValues; isBusy: boolean; error: string } | null>(null) // while editing
 
   function startEdit() {
     setEdit({
       form: {
-        date: toDayInput(t.date),
-        type: t.type,
-        quantity: String(t.quantity),
-        customerName: t.customerName ?? '',
-        neededBy: toDayInput(t.neededBy),
-        notes: t.notes ?? '',
+        // Edit opens only once the entry has loaded; counts can't be edited.
+        date: toDayInput(t!.date),
+        type: t!.type as EntryType,
+        quantity: String(t!.quantity),
+        customerName: t!.customerName ?? '',
+        neededBy: toDayInput(t!.neededBy),
+        notes: t!.notes ?? '',
       },
       isBusy: false,
       error: '',
     })
   }
 
-  const setField = (changes) =>
+  const setField = (changes: Partial<EditFormValues>) =>
     setEdit((prev) => ({
-      ...prev,
-      form: { ...prev.form, ...changes },
+      ...prev!,
+      form: { ...prev!.form, ...changes },
       error: '',
     }))
 
-  async function handleSave(event) {
+  async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const { form } = edit
+    const { form } = edit!
     // The balance forwarded only changes its date; its amount is set with Edit Item.
-    const changes = isBalanceForwarded ? { date: form.date } : editChanges(form)
-    setEdit((prev) => ({ ...prev, isBusy: true, error: '' }))
+    const changes: TransactionChanges = isBalanceForwarded ? { date: form.date } : editChanges(form)
+    setEdit((prev) => ({ ...prev!, isBusy: true, error: '' }))
     try {
-      await updateTransaction(t._id, changes)
+      await updateTransaction(t!._id, changes)
       setEdit(null)
-      onChanged?.(t.item?._id)
+      onChanged?.(t!.item?._id)
       setReloadKey((k) => k + 1)
     } catch (err) {
       setEdit((prev) => ({
-        ...prev,
+        ...prev!,
         isBusy: false,
         error: getErrorMessage(err, 'Could not save the changes.'),
       }))
     }
   }
 
-  function editChanges(form) {
+  function editChanges(form: EditFormValues): TransactionChanges {
     // Slip entries keep the slip's date and type; only reservations have needed-by and notes.
-    const changes = {
+    const changes: TransactionChanges = {
       quantity: form.quantity,
       customerName: form.customerName,
     }
@@ -132,9 +156,9 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
   }
 
   // Released: show it again as OUT. Cancelled or rolled back: the entry is gone, so the panel closes.
-  function handleDone(action) {
+  function handleDone(action: ReservationAction | 'rollback') {
     setDialog(null)
-    onChanged?.(t.item?._id)
+    onChanged?.(t!.item?._id)
     if (action === 'release') setReloadKey((k) => k + 1)
     else onClose()
   }
@@ -142,20 +166,20 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
   async function handleRollback() {
     setRollback({ isBusy: true, error: '' })
     try {
-      await rollbackTransaction(t._id)
+      await rollbackTransaction(t!._id)
       handleDone('rollback')
     } catch (err) {
       setRollback({ isBusy: false, error: getErrorMessage(err) })
     }
   }
 
-  async function handleSlipDate(date) {
+  async function handleSlipDate(date: string) {
     setSlipDate({ isBusy: true, error: '' })
     try {
-      await updateSlipDate(t._id, date)
+      await updateSlipDate(t!._id, date)
       setDialog(null)
       setSlipDate({ isBusy: false, error: '' })
-      onChanged?.(t.item?._id)
+      onChanged?.(t!.item?._id)
       setReloadKey((k) => k + 1)
     } catch (err) {
       setSlipDate({ isBusy: false, error: getErrorMessage(err, 'Could not change the slip date.') })
@@ -397,7 +421,7 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
                       {t.createdBy.name}
                       <span className="txn-details-muted">
                         {' '}
-                        · {ROLE_LABELS[t.createdBy.role] ?? t.createdBy.role} · {t.createdBy.userId}
+                        · {ROLE_LABELS[t.createdBy.role!] ?? t.createdBy.role} · {t.createdBy.userId}
                       </span>
                     </>
                   ) : (
@@ -452,7 +476,18 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
 // batch out slip, which sets its date and type. isTransfer: a stock transfer entry, which keeps
 // its type; its date and quantity also change on the other side. isBalanceForwarded: only the
 // date shows; the amount is set with Edit Item.
-function EditForm({ form, error, isReserved, slipKind, isTransfer, isBalanceForwarded, onChange, onSubmit }) {
+interface EditFormProps {
+  form: EditFormValues
+  error: string
+  isReserved: boolean
+  slipKind: SlipKind | null
+  isTransfer: boolean
+  isBalanceForwarded: boolean
+  onChange: (changes: Partial<EditFormValues>) => void
+  onSubmit: (event: FormEvent<HTMLFormElement>) => void
+}
+
+function EditForm({ form, error, isReserved, slipKind, isTransfer, isBalanceForwarded, onChange, onSubmit }: EditFormProps) {
   const slipNote =
     slipKind && `Set by the ${slipKind === 'OUT' ? 'batch out slip' : 'receiving report'}. Use Change slip date to move the whole slip.`
   return (
