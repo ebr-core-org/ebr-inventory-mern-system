@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import Button from '../ui/Button'
 import Icon from '../ui/Icon'
@@ -12,13 +12,13 @@ import { ROLE_LABELS } from '../../utils/roles'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import './AppBar.css'
 
-function initials(name) {
+function initials(name: string) {
   const parts = name.trim().split(/\s+/)
-  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)[0] : (parts[0]?.[1] ?? ''))).toUpperCase()
+  return ((parts[0]?.[0] ?? '') + (parts.length > 1 ? parts.at(-1)![0] : (parts[0]?.[1] ?? ''))).toUpperCase()
 }
 
 // Phones only (CSS shows it below 768px): opens the sidebar as a drawer.
-function MenuIcon({ isOpen }) {
+function MenuIcon({ isOpen }: { isOpen: boolean }) {
   return (
     <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
       {isOpen ? <path d="M6 6l12 12M18 6L6 18" /> : <path d="M4 7h16M4 12h16M4 17h16" />}
@@ -26,19 +26,28 @@ function MenuIcon({ isOpen }) {
   )
 }
 
-export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }) {
-  const { user, logout } = useAuth()
+interface AppBarProps {
+  isNavOpen?: boolean
+  onMenuClick?: () => void
+  // Called when a link or menu item leaves the page (closes the phone drawer).
+  onNavigate?: () => void
+}
+
+export default function AppBar({ isNavOpen = false, onMenuClick, onNavigate }: AppBarProps) {
+  const { user: currentUser, logout } = useAuth()
+  // Only rendered inside <ProtectedRoute>, so someone is logged in.
+  const user = currentUser!
   const [isLoggingOut, setIsLoggingOut] = useState(false)
   const [isMenuOpen, setIsMenuOpen] = useState(false)
   const menuId = useId()
-  const menuRef = useRef(null)
-  const triggerRef = useRef(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const navigate = useNavigate()
   const { pathname } = useLocation()
 
   useClickOutside(menuRef, isMenuOpen, () => setIsMenuOpen(false))
 
-  function handleMenuKeyDown(event) {
+  function handleMenuKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape' || !isMenuOpen) return
     // Stop here so an open side panel doesn't also close.
     event.stopPropagation()

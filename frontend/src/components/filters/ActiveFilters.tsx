@@ -1,11 +1,19 @@
 import closeIcon from '../../assets/icons/close.svg'
 import Icon from '../ui/Icon'
+import type { ReactNode } from 'react'
 import './FilterDropdown.css'
 
 // One removable chip per active filter, "Clear all", and an optional result summary.
 // chips: [{ id, label, without }], where without is the filters left when it's removed
 // (see filterChips() in utils/filters.js).
-export default function ActiveFilters({ chips, onChange, onClearAll, summary }) {
+interface ActiveFiltersProps<F> {
+  chips: { id: string; label: string; without: F }[]
+  onChange: (filters: F) => void
+  onClearAll: () => void
+  summary?: ReactNode
+}
+
+export default function ActiveFilters<F>({ chips, onChange, onClearAll, summary }: ActiveFiltersProps<F>) {
   if (!chips.length) return null
 
   return (

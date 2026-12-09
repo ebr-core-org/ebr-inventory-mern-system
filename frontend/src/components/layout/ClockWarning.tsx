@@ -5,13 +5,13 @@ import './ClockWarning.css'
 
 const RECHECK_MS = 10 * 60 * 1000
 
-const minutes = (ms) => Math.max(1, Math.round(Math.abs(ms) / 60000))
+const minutes = (ms: number) => Math.max(1, Math.round(Math.abs(ms) / 60000))
 
 // Warns when a clock is wrong, since every saved date comes from the computers' clocks:
 // the server's clock (checked by the server against the database) and this computer's clock
 // (checked here against the server, since the browser may run on another PC).
 export default function ClockWarning() {
-  const [problem, setProblem] = useState(null)
+  const [problem, setProblem] = useState<string | null>(null)
 
   useEffect(() => {
     let cancelled = false
