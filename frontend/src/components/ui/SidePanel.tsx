@@ -1,15 +1,26 @@
-import { useEffect, useId } from 'react'
+import { useEffect, useId, type ElementType, type ReactNode } from 'react'
 import closeIcon from '../../assets/icons/close.svg'
 import Icon from './Icon'
 import './SidePanel.css'
 
 // Right-hand panel that sits beside the page content (it doesn't cover it).
 // Esc closes it, unless a dialog is open on top (Esc closes the dialog then).
-export default function SidePanel({ title, subtitle, onClose, footer, children, as: Body = 'div', bodyProps }) {
+interface SidePanelProps {
+  title: ReactNode
+  subtitle?: ReactNode
+  onClose: () => void
+  footer?: ReactNode
+  children?: ReactNode
+  // What the body is drawn as, e.g. 'form' so the footer's submit button sends it.
+  as?: ElementType
+  bodyProps?: Record<string, unknown>
+}
+
+export default function SidePanel({ title, subtitle, onClose, footer, children, as: Body = 'div', bodyProps }: SidePanelProps) {
   const titleId = useId()
 
   useEffect(() => {
-    function handleKeyDown(event) {
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape' && !document.querySelector('dialog[open]')) onClose()
     }
     document.addEventListener('keydown', handleKeyDown)

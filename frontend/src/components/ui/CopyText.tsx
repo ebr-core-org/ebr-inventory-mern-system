@@ -3,7 +3,7 @@ import './CopyButton.css'
 
 // The text itself, as a button: clicking it copies `text` and shows "Copied" for a moment.
 // className styles the text (font, colour) as it looks elsewhere.
-export default function CopyText({ text, className = '' }) {
+export default function CopyText({ text, className = '' }: { text: string; className?: string }) {
   const { isCopied, copy } = useCopy()
 
   return (

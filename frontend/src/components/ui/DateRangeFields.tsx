@@ -1,20 +1,20 @@
 import { useId } from 'react'
 import SegmentedControl from './SegmentedControl'
-import { isBackwards } from '../../utils/dateRange'
+import { isBackwards, type DateRange } from '../../utils/dateRange'
 import './ConfirmDialog.css'
 import './TextField.css'
 
-const MODES = [
+const MODES: { value: DateRange['mode']; label: string }[] = [
   { value: 'day', label: 'Single day' },
   { value: 'range', label: 'Date range' },
 ]
 
 // A single day or a From/To range ("YYYY-MM-DD"), e.g. for the Transaction Report.
 // Controlled: onChange gets the whole { mode, from, to }.
-export default function DateRangeFields({ mode, from, to, onChange }) {
+export default function DateRangeFields({ mode, from, to, onChange }: DateRange & { onChange: (range: DateRange) => void }) {
   const id = useId()
   const isRange = mode === 'range'
-  const update = (changes) => onChange({ mode, from, to, ...changes })
+  const update = (changes: Partial<DateRange>) => onChange({ mode, from, to, ...changes })
 
   return (
     <>
