@@ -1,0 +1,21 @@
+{
+  // TypeScript is added one file at a time (see TESTING.md, "TypeScript").
+  // For now tsc only checks (noEmit): .js files run as they are and are not type-checked
+  // (checkJs: false); every .ts file is checked in strict mode. How .ts files run in production
+  // is decided when the first backend file is converted.
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "types": ["node"],
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "noEmit": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "skipLibCheck": true
+  },
+  "include": ["server.js", "src", "scripts", "test"]
+}

@@ -1,0 +1,23 @@
+{
+  // TypeScript is added one file at a time (see TESTING.md, "TypeScript").
+  // .js/.jsx files keep working as they are and are not type-checked (checkJs: false);
+  // every .ts/.tsx file is checked in strict mode. Vite builds; tsc only checks (noEmit).
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "jsx": "react-jsx",
+    "types": ["vite/client", "@testing-library/jest-dom/vitest"],
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "test"]
+}
