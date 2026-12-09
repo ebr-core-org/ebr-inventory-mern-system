@@ -4,17 +4,27 @@ import PickDateDialog from '../../components/ui/PickDateDialog'
 import { getErrorMessage } from '../../api/auth'
 import { cancelReservation, releaseReservation } from '../../api/transactions'
 import { formatNumber, todayInputValue } from '../../utils/format'
+import type { Id } from '../../api/types'
 
 // The Confirm out and Cancel reservation dialogs, shared by the Reservations page and the
 // transaction details panel. reservation: { _id, quantity, item: { code } }.
 // Render it only while it should be open; onDone(action) runs after the request succeeds.
-export default function ReservationDialogs({ reservation, action, onDone, onClose }) {
+export type ReservationAction = 'release' | 'cancel'
+
+interface ReservationDialogsProps {
+  reservation: { _id: Id; quantity: number; item?: { code?: string } }
+  action: ReservationAction
+  onDone: (action: ReservationAction) => void
+  onClose: () => void
+}
+
+export default function ReservationDialogs({ reservation, action, onDone, onClose }: ReservationDialogsProps) {
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState('')
   const quantity = formatNumber(reservation.quantity)
   const code = reservation.item?.code ?? 'this item'
 
-  async function run(request) {
+  async function run(request: () => Promise<unknown>) {
     setIsBusy(true)
     setError('')
     try {

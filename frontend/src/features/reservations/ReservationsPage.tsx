@@ -8,9 +8,16 @@ import { getReservations } from '../../api/transactions'
 import { useLiveUpdates } from '../../hooks/useLiveUpdates'
 import { formatDate, formatNumber, pluralize } from '../../utils/format'
 import { applyParamChanges } from '../../utils/params'
-import ReservationDialogs from './ReservationDialogs'
+import ReservationDialogs, { type ReservationAction } from './ReservationDialogs'
+import type { DueFilter, Reservation, ReservationList } from '../../api/types'
 import ReservationFilter from './ReservationFilter'
-import { DUE_OPTIONS, EMPTY_RESERVATION_FILTERS, countReservationFilters, reservationChips } from './reservationFilters'
+import {
+  DUE_OPTIONS,
+  EMPTY_RESERVATION_FILTERS,
+  countReservationFilters,
+  reservationChips,
+  type ReservationFilters,
+} from './reservationFilters'
 import searchIcon from '../../assets/icons/search.svg'
 import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
@@ -22,21 +29,28 @@ const SEARCH_DELAY_MS = 300
 const LIVE_REFRESH_DELAY_MS = 300
 const DAY_MS = 24 * 60 * 60 * 1000
 
+// The last finished request (see requestKey).
+interface ListResponse {
+  key: string | null
+  data: ReservationList | null
+  error: string
+}
+
 // The warehouse's to-do list: one card per pending reservation, soonest needed first.
 // Search and the due filter live in the URL, like the other list pages.
 export default function ReservationsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
-  const due = DUE_OPTIONS.some((o) => o.value === searchParams.get('due')) ? searchParams.get('due') : ''
+  const due = (DUE_OPTIONS.some((o) => o.value === searchParams.get('due')) ? searchParams.get('due') : '') as DueFilter
 
   const [searchText, setSearchText] = useState(search)
   const [reloadKey, setReloadKey] = useState(0)
   // The last finished request. It's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
-  const [dialog, setDialog] = useState(null) // { reservation, action }
+  const [response, setResponse] = useState<ListResponse>({ key: null, data: null, error: '' })
+  const [dialog, setDialog] = useState<{ reservation: Reservation; action: ReservationAction } | null>(null)
 
   const updateParams = useCallback(
-    (changes) => {
+    (changes: Partial<ReservationFilters> & { search?: string }) => {
       setSearchParams(
         (prev) => applyParamChanges(prev, changes),
         { replace: true },
@@ -67,7 +81,7 @@ export default function ReservationsPage() {
   const reload = useCallback(() => setReloadKey((k) => k + 1), [])
 
   // Changes from any PC (including this one) re-fetch once.
-  const liveTimer = useRef(null)
+  const liveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   useEffect(() => () => clearTimeout(liveTimer.current), [])
   useLiveUpdates(() => {
     clearTimeout(liveTimer.current)
@@ -78,7 +92,7 @@ export default function ReservationsPage() {
   const { data, error } = response
   const reservations = data?.reservations ?? []
   const counts = data?.counts
-  const filters = { due }
+  const filters: ReservationFilters = { due }
   const isFiltered = Boolean(search || countReservationFilters(filters))
 
   return (
@@ -158,7 +172,7 @@ export default function ReservationsPage() {
               <ReservationCard
                 key={r._id}
                 reservation={r}
-                today={data.today}
+                today={data!.today}
                 onAction={(action) => setDialog({ reservation: r, action })}
               />
             ))}
@@ -182,17 +196,23 @@ export default function ReservationsPage() {
 }
 
 // "Overdue · 3 days", "Due today", "Due 11/02/2026" or "No date", from the server's today.
-function dueStatus(neededBy, today) {
+function dueStatus(neededBy: string | undefined, today: string): { tone: string; label: string } {
   if (!neededBy) return { tone: 'none', label: 'No needed-by date' }
-  const days = Math.round((new Date(neededBy) - new Date(today)) / DAY_MS)
+  const days = Math.round((new Date(neededBy).getTime() - new Date(today).getTime()) / DAY_MS)
   if (days < 0) return { tone: 'overdue', label: `Overdue · ${pluralize(-days, 'day')}` }
   if (days === 0) return { tone: 'today', label: 'Due today' }
   return { tone: 'upcoming', label: `Due ${formatDate(neededBy)}` }
 }
 
-function ReservationCard({ reservation: r, today, onAction }) {
+interface ReservationCardProps {
+  reservation: Reservation
+  today: string
+  onAction: (action: ReservationAction) => void
+}
+
+function ReservationCard({ reservation: r, today, onAction }: ReservationCardProps) {
   const status = dueStatus(r.neededBy, today)
-  const item = r.item ?? {}
+  const item: Partial<Reservation['item']> = r.item ?? {}
 
   return (
     <li className={`reservation-card is-${status.tone}`}>

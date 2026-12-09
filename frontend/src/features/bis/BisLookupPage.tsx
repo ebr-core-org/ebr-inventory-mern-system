@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Badge from '../../components/ui/Badge'
 import Button from '../../components/ui/Button'
@@ -9,15 +9,32 @@ import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import searchIcon from '../../assets/icons/search.svg'
 import Icon from '../../components/ui/Icon'
+import type { NumberLookup, RequestOptions } from '../../api/types'
 import '../../components/ui/TextField.css'
 import '../transactions/TransactionsPage.css'
 import '../reports/DailyReportPage.css'
 import './BisLookupPage.css'
 
-const description = (item) => [item.code, item.brand, item.typeDesign].filter(Boolean).join(' · ')
+const description = (item: { code: string; brand: string; typeDesign: string }) => [item.code, item.brand, item.typeDesign].filter(Boolean).join(' · ')
+
+type LookupType = 'bis' | 'brr'
 
 // What differs between a BIS and a BRR search.
-const LOOKUPS = {
+interface Lookup {
+  label: string
+  fetch: (number: string, options?: RequestOptions) => Promise<NumberLookup>
+  placeholder: string
+  title: (number: string) => string
+}
+
+// The last finished request (see requestKey).
+interface LookupResponse {
+  key: string | null
+  data: NumberLookup | null
+  error: string
+}
+
+const LOOKUPS: Record<LookupType, Lookup> = {
   bis: {
     label: 'BIS',
     fetch: getBis,
@@ -31,7 +48,7 @@ const LOOKUPS = {
     title: (n) => `BRR No. ${n}`,
   },
 }
-const TYPES = Object.keys(LOOKUPS)
+const TYPES = Object.keys(LOOKUPS) as LookupType[]
 
 // BIS / BRR lookup: type a BIS or BRR number and list the items in the cost center whose transactions
 // are on it. The BIS number is typed into the transaction's Customer name ("BIS# 92479 - No. 46954"),
@@ -43,15 +60,15 @@ export default function BisLookupPage() {
   const { costCenter } = useCostCenter()
   const [searchParams, setSearchParams] = useSearchParams()
   const number = searchParams.get('number') ?? ''
-  const type = searchParams.get('type') === 'brr' ? 'brr' : 'bis'
+  const type: LookupType = searchParams.get('type') === 'brr' ? 'brr' : 'bis'
   const lookup = LOOKUPS[type]
   const [text, setText] = useState(number)
-  const inputRef = useRef(null)
-  const tabRefs = useRef({})
+  const inputRef = useRef<HTMLInputElement>(null)
+  const tabRefs = useRef<Partial<Record<LookupType, HTMLButtonElement | null>>>({})
   // The selected tab; it's the URL's type until the user switches before searching.
   const [pickedType, setPickedType] = useState(type)
   // The last finished request; it's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<LookupResponse>({ key: null, data: null, error: '' })
   const [reloadKey, setReloadKey] = useState(0)
 
   const requestKey = number ? `${costCenter}|${type}|${number}|${reloadKey}` : null
@@ -76,18 +93,18 @@ export default function BisLookupPage() {
   }
 
   // BIS links without ?type= keep working: BIS is the default.
-  const search = (nextType, nextNumber) =>
+  const search = (nextType: LookupType, nextNumber: string) =>
     setSearchParams(nextNumber ? { ...(nextType === 'brr' && { type: nextType }), number: nextNumber } : {})
 
   // Switching keeps the typed number; with a search already shown, it searches the other kind.
-  function handleTypeChange(nextType) {
+  function handleTypeChange(nextType: LookupType) {
     setPickedType(nextType)
     if (number) search(nextType, text.trim() || number)
   }
 
   // Left/Right move between the tabs (the usual tabs keyboard pattern); a click goes on to the box.
-  function handleTabKeyDown(event) {
-    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key]
+  function handleTabKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    const step = ({ ArrowRight: 1, ArrowLeft: -1 } as Record<string, number>)[event.key]
     if (!step) return
     event.preventDefault()
     const next = TYPES[(TYPES.indexOf(pickedType) + step + TYPES.length) % TYPES.length]
@@ -95,7 +112,7 @@ export default function BisLookupPage() {
     tabRefs.current[next]?.focus()
   }
 
-  function handleSubmit(event) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const next = text.trim()
     if (next === number && pickedType === type) setReloadKey((k) => k + 1)

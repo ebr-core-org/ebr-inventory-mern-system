@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { getHealth } from '../../api/health'
+import type { Health } from '../../api/types'
 import './StatusPage.css'
 
-function StatusRow({ label, ok, detail }) {
+function StatusRow({ label, ok, detail }: { label: string; ok: boolean; detail: string | null }) {
   return (
     <li className="status-row">
       <span className={`status-dot ${ok ? 'is-ok' : 'is-down'}`} />
@@ -13,13 +14,13 @@ function StatusRow({ label, ok, detail }) {
 }
 
 export default function StatusPage() {
-  const [health, setHealth] = useState(null)
-  const [error, setError] = useState(null)
+  const [health, setHealth] = useState<Health | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     getHealth()
       .then(setHealth)
-      .catch((err) => setError(err.message))
+      .catch((err: Error) => setError(err.message))
   }, [])
 
   return (

@@ -11,6 +11,7 @@ import ItemCodePicker from '../add-transaction/ItemCodePicker'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
 import Icon from '../../components/ui/Icon'
+import type { Item, ReconcileReport, TransactionType } from '../../api/types'
 import '../../components/ui/TextField.css'
 import '../transactions/TransactionsPage.css'
 import '../reports/DailyReportPage.css'
@@ -23,10 +24,10 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
   hour: 'numeric',
   minute: '2-digit',
 })
-const day = (value) => formatDate(`${value}T00:00:00Z`)
+const day = (value: string) => formatDate(`${value}T00:00:00Z`)
 
 // "All transactions", "10/01/2026 – 10/26/2026", "From 10/01/2026" or "Up to 10/26/2026".
-function periodText(from, to) {
+function periodText(from: string, to: string): string {
   if (from && to) return from === to ? day(from) : `${day(from)} – ${day(to)}`
   if (from) return `From ${day(from)}`
   if (to) return `Up to ${day(to)}`
@@ -35,15 +36,22 @@ function periodText(from, to) {
 
 // Reconcile (temporary name): search one item and list every transaction on it, oldest first,
 // with the running balance; optionally only those in a date range. Export Excel downloads the same list.
+// The last finished request (see requestKey).
+interface ReconcileResponse {
+  key: string | null
+  data: ReconcileReport | null
+  error: string
+}
+
 export default function ReconcilePage() {
   const id = useId()
   const { costCenter } = useCostCenter()
   const [codeText, setCodeText] = useState('')
-  const [item, setItem] = useState(null)
+  const [item, setItem] = useState<Item | null>(null)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   // The last finished request; it's loading while that isn't the current request.
-  const [response, setResponse] = useState({ key: null, data: null, error: '' })
+  const [response, setResponse] = useState<ReconcileResponse>({ key: null, data: null, error: '' })
   const [reloadKey, setReloadKey] = useState(0)
   const [isExporting, setIsExporting] = useState(false)
   const [exportError, setExportError] = useState('')
@@ -53,7 +61,7 @@ export default function ReconcilePage() {
   useEffect(() => {
     if (!requestKey) return
     const controller = new AbortController()
-    getReconcile(item._id, { from, to }, { signal: controller.signal })
+    getReconcile(item!._id, { from, to }, { signal: controller.signal })
       .then((data) => setResponse({ key: requestKey, data, error: '' }))
       .catch((err) => {
         if (controller.signal.aborted) return
@@ -70,13 +78,13 @@ export default function ReconcilePage() {
     setCodeText('')
   }
 
-  function handleCodeChange(text) {
+  function handleCodeChange(text: string) {
     setCodeText(text)
     setItem(null)
     setExportError('')
   }
 
-  function handleSelect(picked) {
+  function handleSelect(picked: Item) {
     setItem(picked)
     setCodeText(picked.code)
     setExportError('')
@@ -86,7 +94,7 @@ export default function ReconcilePage() {
     setIsExporting(true)
     setExportError('')
     try {
-      await exportReconcile(item._id, { from, to })
+      await exportReconcile(item!._id, { from, to })
     } catch (err) {
       setExportError(getErrorMessage(err, 'Could not export the transactions.'))
     } finally {
@@ -99,11 +107,11 @@ export default function ReconcilePage() {
   const isLoading = Boolean(requestKey) && !isCurrent
   const transactions = data?.transactions ?? []
   // ADJUST (a physical count) adds its signed change to the balance.
-  const totals = transactions.reduce(
+  const totals = transactions.reduce<Record<TransactionType, number>>(
     (sum, t) => ({ ...sum, [t.type]: sum[t.type] + (t.type === 'ADJUST' ? (t.adjustment ?? 0) : t.quantity) }),
     { IN: 0, OUT: 0, RESERVE: 0, ADJUST: 0 },
   )
-  const signed = (n) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
+  const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
   const forText = periodText(from, to)
 
   return (
