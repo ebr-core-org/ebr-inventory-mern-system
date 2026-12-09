@@ -12,16 +12,17 @@ import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
 import '../items/ItemsPage.css'
 import EditUserPanel from './EditUserPanel'
+import type { Id, User } from '../../api/types'
 import './UsersPage.css'
 
 // User management (admin): every account and the cost center each warehouse user and
 // encoder works in. Clicking a row opens Edit user, where the cost center is changed.
 export default function UsersPage() {
   const navigate = useNavigate()
-  const [users, setUsers] = useState(null)
+  const [users, setUsers] = useState<User[] | null>(null)
   const [loadError, setLoadError] = useState('')
   const [reloadKey, setReloadKey] = useState(0)
-  const [selectedId, setSelectedId] = useState(null)
+  const [selectedId, setSelectedId] = useState<Id | null>(null)
   const selectedUser = users?.find((u) => u._id === selectedId)
 
   useEffect(() => {
@@ -37,9 +38,9 @@ export default function UsersPage() {
     return () => controller.abort()
   }, [reloadKey])
 
-  function handleSaved(saved) {
+  function handleSaved(saved: User) {
     setUsers((list) =>
-      list.map((u) => (u._id === saved._id ? { ...u, costCenter: saved.costCenter, costCenters: saved.costCenters, isActive: saved.isActive } : u)),
+      list!.map((u) => (u._id === saved._id ? { ...u, costCenter: saved.costCenter, costCenters: saved.costCenters, isActive: saved.isActive } : u)),
     )
     setSelectedId(null)
   }

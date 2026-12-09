@@ -1,14 +1,21 @@
 import { useId } from 'react'
 import { COST_CENTERS } from '../../utils/costCenters'
+import type { CostCenter } from '../../api/types'
 import './PermissionChecklist.css'
 
 // The cost centers a warehouse user or encoder may work in. value: the ticked cost centers.
 // With more than one they can switch between them in the sidebar and make stock transfers.
-export default function CostCenterChecklist({ value, onChange, error }) {
+interface CostCenterChecklistProps {
+  value: CostCenter[]
+  onChange: (value: CostCenter[]) => void
+  error?: string
+}
+
+export default function CostCenterChecklist({ value, onChange, error }: CostCenterChecklistProps) {
   const labelId = useId()
   const helpId = useId()
 
-  function toggle(costCenter) {
+  function toggle(costCenter: CostCenter) {
     onChange(value.includes(costCenter) ? value.filter((c) => c !== costCenter) : [...value, costCenter])
   }
 

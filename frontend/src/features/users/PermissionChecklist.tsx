@@ -1,12 +1,19 @@
-import { useId } from 'react'
+import { useId, type ReactNode } from 'react'
 import { PERMISSIONS } from '../../utils/permissions'
+import type { Permission } from '../../api/types'
 import './PermissionChecklist.css'
 
 // What a warehouse user or encoder may do. value: the ticked permission keys.
-export default function PermissionChecklist({ value, onChange, hint }) {
+interface PermissionChecklistProps {
+  value: Permission[]
+  onChange: (value: Permission[]) => void
+  hint?: ReactNode
+}
+
+export default function PermissionChecklist({ value, onChange, hint }: PermissionChecklistProps) {
   const labelId = useId()
 
-  function toggle(permission) {
+  function toggle(permission: Permission) {
     onChange(value.includes(permission) ? value.filter((p) => p !== permission) : [...value, permission])
   }
 

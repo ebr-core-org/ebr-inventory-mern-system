@@ -1,18 +1,20 @@
-import { useState } from 'react'
+import { useState, type FormEvent } from 'react'
 import Button from '../../components/ui/Button'
 import SegmentedControl from '../../components/ui/SegmentedControl'
 import SidePanel from '../../components/ui/SidePanel'
 import TextField from '../../components/ui/TextField'
 import { getErrorMessage } from '../../api/auth'
-import { updateUser } from '../../api/users'
+import { updateUser, type UserChanges } from '../../api/users'
 import { COST_CENTERS, userCostCenters } from '../../utils/costCenters'
 import { ROLE_LABELS } from '../../utils/roles'
 import { permissionsOf } from '../../utils/permissions'
 import { useAuth } from '../auth/useAuth'
 import PermissionChecklist from './PermissionChecklist'
 import CostCenterChecklist from './CostCenterChecklist'
+import type { SegmentedOption } from '../../components/ui/SegmentedControl'
+import type { User } from '../../api/types'
 
-const STATUS_OPTIONS = [
+const STATUS_OPTIONS: SegmentedOption<'active' | 'disabled'>[] = [
   { value: 'active', label: 'Enable' },
   { value: 'disabled', label: 'Disable', tone: 'danger' },
 ]
@@ -21,10 +23,17 @@ const STATUS_OPTIONS = [
 // centers and permissions (admins have neither: they switch between all cost centers and can
 // do everything), and any account but your own can be disabled. All apply from the user's
 // next request.
-export default function EditUserPanel({ user, onClose, onSaved }) {
+interface EditUserPanelProps {
+  user: User
+  onClose: () => void
+  onSaved: (user: User) => void
+}
+
+export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelProps) {
   const { user: me } = useAuth()
   const isAdmin = user.role === 'admin'
-  const isMe = user._id === me._id
+  // Only admins open User management, so someone is logged in.
+  const isMe = user._id === me!._id
   const [costCenters, setCostCenters] = useState(() => userCostCenters(user))
   const [permissions, setPermissions] = useState(() => permissionsOf(user))
   const [isActive, setIsActive] = useState(user.isActive)
@@ -32,11 +41,11 @@ export default function EditUserPanel({ user, onClose, onSaved }) {
   const [formError, setFormError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError('')
     if (!isAdmin && !costCenters.length) return setError('Pick at least one cost center')
-    const changes = {}
+    const changes: UserChanges = {}
     // In the COST_CENTERS order, so the comparison doesn't depend on the order they were ticked.
     const picked = COST_CENTERS.map((c) => c.value).filter((c) => costCenters.includes(c))
     if (!isAdmin && picked.join() !== userCostCenters(user).join()) changes.costCenters = picked
