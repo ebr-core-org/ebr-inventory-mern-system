@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import Badge from '../ui/Badge'
 import { CLIENT_ID } from '../../api/client'
-import { useLiveUpdates } from '../../hooks/useLiveUpdates'
+import { useLiveUpdates, type LiveActivity } from '../../hooks/useLiveUpdates'
 import { formatNumber, pluralize } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import closeIcon from '../../assets/icons/close.svg'
@@ -16,15 +16,17 @@ let nextId = 1
 // Flash messages like "Maria Santos has added a transaction" or "… has added an item",
 // shown on every page of every other open tab. The tab that saved already shows its own
 // confirmation. Encoders only ever receive item notices (backend events.service.js).
+type Toast = LiveActivity & { id: number }
+
 const TOAST_KINDS = ['transaction', 'release', 'cancel', 'rollback', 'edit', 'adjust', 'item', 'import', 'import_undo', 'transfer']
 export default function ActivityToasts() {
-  const [toasts, setToasts] = useState([])
+  const [toasts, setToasts] = useState<Toast[]>([])
 
-  const dismiss = useCallback((id) => setToasts((list) => list.filter((toast) => toast.id !== id)), [])
+  const dismiss = useCallback((id: number) => setToasts((list) => list.filter((toast) => toast.id !== id)), [])
 
   useLiveUpdates(({ activity, sourceClientId }) => {
-    if (!TOAST_KINDS.includes(activity?.kind) || sourceClientId === CLIENT_ID) return
-    setToasts((list) => [...list, { id: nextId++, ...activity }].slice(-MAX_TOASTS))
+    if (!TOAST_KINDS.includes(activity?.kind as string) || sourceClientId === CLIENT_ID) return
+    setToasts((list) => [...list, { id: nextId++, ...activity! }].slice(-MAX_TOASTS))
   })
 
   return (
@@ -36,7 +38,7 @@ export default function ActivityToasts() {
   )
 }
 
-function ActivityToast({ toast, onDismiss }) {
+function ActivityToast({ toast, onDismiss }: { toast: Toast; onDismiss: (id: number) => void }) {
   useEffect(() => {
     const timer = setTimeout(() => onDismiss(toast.id), SHOW_FOR_MS)
     return () => clearTimeout(timer)
@@ -49,7 +51,7 @@ function ActivityToast({ toast, onDismiss }) {
           <>
             <p className="activity-toast-title">{toast.actorName} has added a transaction</p>
             <p className="activity-toast-detail">
-              <Badge kind={toast.type} />
+              <Badge kind={toast.type!} />
               <span>
                 {formatNumber(toast.quantity)} of {toast.itemCode}
               </span>
@@ -73,7 +75,7 @@ function ActivityToast({ toast, onDismiss }) {
           <>
             <p className="activity-toast-title">{toast.actorName} rolled back a transaction</p>
             <p className="activity-toast-detail">
-              <Badge kind={toast.type} />
+              <Badge kind={toast.type!} />
               <span>
                 {formatNumber(toast.quantity)} of {toast.itemCode}
               </span>
@@ -84,7 +86,7 @@ function ActivityToast({ toast, onDismiss }) {
           <>
             <p className="activity-toast-title">{toast.actorName} edited a transaction</p>
             <p className="activity-toast-detail">
-              <Badge kind={toast.type} />
+              <Badge kind={toast.type!} />
               <span>
                 {formatNumber(toast.quantity)} of {toast.itemCode}
               </span>
@@ -97,8 +99,8 @@ function ActivityToast({ toast, onDismiss }) {
             <p className="activity-toast-detail">
               <Badge kind="ADJUST" />
               <span>
-                {toast.adjustment > 0 ? '+' : '−'}
-                {formatNumber(Math.abs(toast.adjustment))} on {toast.itemCode}
+                {toast.adjustment! > 0 ? '+' : '−'}
+                {formatNumber(Math.abs(toast.adjustment!))} on {toast.itemCode}
               </span>
             </p>
           </>
@@ -109,7 +111,7 @@ function ActivityToast({ toast, onDismiss }) {
             <p className="activity-toast-detail">
               <span>
                 {costCenterLabel(toast.fromCostCenter)} → {costCenterLabel(toast.toCostCenter)} ·{' '}
-                {pluralize(toast.lineCount, 'line')}, Out {formatNumber(toast.totalOut ?? toast.quantity)} · In{' '}
+                {pluralize(toast.lineCount!, 'line')}, Out {formatNumber(toast.totalOut ?? toast.quantity)} · In{' '}
                 {formatNumber(toast.totalIn ?? toast.quantity)}
               </span>
             </p>

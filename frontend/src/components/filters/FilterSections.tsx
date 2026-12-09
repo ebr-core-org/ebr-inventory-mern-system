@@ -1,11 +1,18 @@
 import { useId, useState } from 'react'
 import { formatNumber } from '../../utils/format'
 import { datePresets } from '../../utils/filters'
+import type { FacetChoice } from '../../api/types'
 import './FilterDropdown.css'
 
 // Sections for FilterPopover, shared by the Transactions, Items and Activity filters.
 
-export function DateRangeSection({ from, to, onChange }) {
+interface DateRangeSectionProps {
+  from: string
+  to: string
+  onChange: (changes: { from?: string; to?: string }) => void
+}
+
+export function DateRangeSection({ from, to, onChange }: DateRangeSectionProps) {
   const fromId = useId()
   const toId = useId()
   const presets = datePresets()
@@ -61,7 +68,16 @@ const COLLAPSED_COUNT = 6
 
 // Checkbox list with a search box and "Show all". Selected values stay visible.
 // options: [{ value, count, label? }]; label (default: value) is what's shown and searched.
-export function ChecklistSection({ title, options, error, selected, onChange }) {
+interface ChecklistSectionProps {
+  title: string
+  // undefined while loading.
+  options: FacetChoice[] | undefined
+  error?: boolean
+  selected: string[]
+  onChange: (values: string[]) => void
+}
+
+export function ChecklistSection({ title, options, error, selected, onChange }: ChecklistSectionProps) {
   const [query, setQuery] = useState('')
   const [showAll, setShowAll] = useState(false)
 
@@ -81,7 +97,7 @@ export function ChecklistSection({ title, options, error, selected, onChange }) 
     ? [...matching.slice(0, COLLAPSED_COUNT), ...matching.slice(COLLAPSED_COUNT).filter((o) => selected.includes(o.value))]
     : matching
 
-  function toggle(value) {
+  function toggle(value: string) {
     onChange(selected.includes(value) ? selected.filter((v) => v !== value) : [...selected, value])
   }
 

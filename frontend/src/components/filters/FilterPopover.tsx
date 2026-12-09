@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react'
+import { useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import Button from '../ui/Button'
 import { useClickOutside } from '../../hooks/useClickOutside'
 import filterIcon from '../../assets/icons/filter.svg'
@@ -12,9 +12,19 @@ import './FilterDropdown.css'
 //   onOpen(): called on every open, e.g. to fetch fresh counts.
 //   children({ draft, set }): the sections; set(changes) updates the draft.
 //   align: 'end' opens leftward from the button, 'start' rightward (for a button at the left edge).
-export default function FilterPopover({ value, empty, countOf, onApply, onOpen, align = 'end', children }) {
-  const rootRef = useRef(null)
-  const triggerRef = useRef(null)
+interface FilterPopoverProps<F> {
+  value: F
+  empty: F
+  countOf: (filters: F) => number
+  onApply: (filters: F) => void
+  onOpen?: () => void
+  align?: 'start' | 'end'
+  children: (props: { draft: F; set: (changes: Partial<F>) => void; idPrefix: string }) => ReactNode
+}
+
+export default function FilterPopover<F>({ value, empty, countOf, onApply, onOpen, align = 'end', children }: FilterPopoverProps<F>) {
+  const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverId = useId()
   const [isOpen, setIsOpen] = useState(false)
   const [draft, setDraft] = useState(value)
@@ -34,7 +44,7 @@ export default function FilterPopover({ value, empty, countOf, onApply, onOpen, 
 
   useClickOutside(rootRef, isOpen, close)
 
-  function handleKeyDown(event) {
+  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape' || !isOpen) return
     // Stop here so an open side panel doesn't also close.
     event.stopPropagation()
@@ -47,7 +57,7 @@ export default function FilterPopover({ value, empty, countOf, onApply, onOpen, 
     close()
   }
 
-  const set = (changes) => setDraft((d) => ({ ...d, ...changes }))
+  const set = (changes: Partial<F>) => setDraft((d) => ({ ...d, ...changes }))
 
   return (
     <div className="filter-dropdown" ref={rootRef} onKeyDown={handleKeyDown}>

@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { getRequestCostCenter } from '../api/client'
+import type { TransactionType } from '../api/types'
 
 // What another PC's save tells this tab ("item-changed" events from backend services/events.service.js),
 // or { reconnected: true } after a dropped connection comes back.
@@ -13,8 +14,31 @@ export interface LiveChange {
   costCenter?: string
   // The tab that made the change (api/client.js CLIENT_ID).
   sourceClientId?: string
-  // For the "[name] has added ..." notice; the fields differ by kind.
-  activity?: { kind: string; actorName?: string; [field: string]: unknown }
+  // For the "[name] has added ..." notice (components/layout/ActivityToasts.jsx).
+  activity?: LiveActivity
+}
+
+// What happened, for the notice. Which fields are set depends on kind (backend controllers'
+// broadcast and announce calls).
+export interface LiveActivity {
+  kind: string
+  actorName?: string
+  // transaction, rollback, edit: the entry's type and quantity.
+  type?: TransactionType
+  quantity?: number
+  itemCode?: string
+  // item: the new item's ID.
+  itemId?: string
+  // adjust: the change the count made.
+  adjustment?: number
+  // transfer
+  fromCostCenter?: string
+  toCostCenter?: string
+  lineCount?: number
+  totalOut?: number
+  totalIn?: number
+  // import, import_undo: how many items.
+  count?: number
 }
 
 type Listener = (change: LiveChange) => void

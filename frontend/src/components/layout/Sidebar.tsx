@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type RefObject } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { useAuth } from '../../features/auth/useAuth'
 import { useCostCenter } from '../../features/costCenter/useCostCenter'
@@ -9,11 +9,24 @@ import { COST_CENTERS, costCenterLabel } from '../../utils/costCenters'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
 import Icon from '../ui/Icon'
+import type { CostCenter, Permission } from '../../api/types'
 import './Sidebar.css'
 
 // permission: who can open the page, one or a list of any (admins can open all; none = everyone); keep in step with the
 // PermissionRoute/AdminRoute wrappers in App.jsx.
-const LINKS = [
+interface SidebarLink {
+  to: string
+  label: string
+  // The sidebar-icon-* class (Sidebar.css).
+  icon: string
+  permission?: Permission | Permission[]
+  adminOnly?: boolean
+}
+
+// Options for closing the cost center card.
+type CloseOptions = { returnFocus?: boolean }
+
+const LINKS: SidebarLink[] = [
   { to: '/', label: 'Dashboard', icon: 'dashboard' },
   { to: '/transactions', label: 'Transactions', icon: 'transactions', permission: TRANSACTION_VIEW_PERMISSIONS },
   { to: '/bis', label: 'BIS / BRR lookup', icon: 'bis', permission: TRANSACTION_VIEW_PERMISSIONS },
@@ -27,30 +40,32 @@ const LINKS = [
 
 // Shows icons only, and expands over the page on hover or keyboard focus.
 // Phones (below 768px, see Sidebar.css): a drawer that slides in while isOpen.
-export default function Sidebar({ isOpen = false, onClose }) {
-  const { user } = useAuth()
+export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean; onClose?: () => void }) {
+  const { user: currentUser } = useAuth()
+  // Only rendered inside <ProtectedRoute>, so someone is logged in.
+  const user = currentUser!
   const { pathname, search } = useLocation()
   const links = LINKS.filter((link) => {
     if (link.adminOnly) return user.role === 'admin'
-    return !link.permission || canAny(user, [].concat(link.permission))
+    return !link.permission || canAny(user, ([] as Permission[]).concat(link.permission))
   })
   const reservations = usePendingReservations({ enabled: links.some((link) => link.to === '/reservations') })
   const { costCenter, allowed, canSwitch, setCostCenter } = useCostCenter()
   const label = costCenterLabel(costCenter)
   const [isPickerOpen, setIsPickerOpen] = useState(false)
-  const triggerRef = useRef(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
-  const navRef = useRef(null)
+  const navRef = useRef<HTMLElement>(null)
 
   // Drawer open: start on the current page's link; Escape closes the drawer (before an open
   // side panel sees it, so only the drawer closes).
   useEffect(() => {
     if (!isOpen) return
-    navRef.current?.querySelector('.sidebar-link.active')?.focus({ preventScroll: true })
-    function handleKeyDown(event) {
+    navRef.current?.querySelector<HTMLElement>('.sidebar-link.active')?.focus({ preventScroll: true })
+    function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return
       // The cost center card handles its own Escape.
-      if (event.target.closest?.('.cost-center-card')) return
+      if ((event.target as Element).closest?.('.cost-center-card')) return
       event.stopPropagation()
       onClose?.()
     }
@@ -58,7 +73,7 @@ export default function Sidebar({ isOpen = false, onClose }) {
     return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [isOpen, onClose])
 
-  function closePicker({ returnFocus = false } = {}) {
+  function closePicker({ returnFocus = false }: CloseOptions = {}) {
     setIsPickerOpen(false)
     if (returnFocus) triggerRef.current?.focus()
   }
@@ -155,13 +170,22 @@ export default function Sidebar({ isOpen = false, onClose }) {
 
 // The cost center choices, in a card beside the sidebar. Arrow keys move between them,
 // Escape closes it, and pressing outside it (except on its trigger) closes it too.
-function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }) {
-  const cardRef = useRef(null)
+interface CostCenterCardProps {
+  id: string
+  value: CostCenter | null
+  options: { value: CostCenter; label: string }[]
+  triggerRef: RefObject<HTMLButtonElement | null>
+  onSelect: (value: CostCenter) => void
+  onClose: (options?: CloseOptions) => void
+}
+
+function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }: CostCenterCardProps) {
+  const cardRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
 
   // Start on the current cost center.
   useEffect(() => {
-    cardRef.current?.querySelector('[aria-checked="true"]')?.focus()
+    cardRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
   }, [])
 
   const onCloseRef = useRef(onClose)
@@ -169,15 +193,16 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }) {
     onCloseRef.current = onClose
   })
   useEffect(() => {
-    function handlePointerDown(event) {
-      if (cardRef.current?.contains(event.target) || triggerRef.current?.contains(event.target)) return
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node
+      if (cardRef.current?.contains(target) || triggerRef.current?.contains(target)) return
       onCloseRef.current()
     }
     document.addEventListener('pointerdown', handlePointerDown)
     return () => document.removeEventListener('pointerdown', handlePointerDown)
   }, [triggerRef])
 
-  function handleKeyDown(event) {
+  function handleKeyDown(event: ReactKeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       // Stop here so an open side panel doesn't also close.
       event.stopPropagation()
@@ -186,8 +211,8 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }) {
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    const options = [...cardRef.current.querySelectorAll('[role="menuitemradio"]')]
-    const index = options.indexOf(document.activeElement)
+    const options = [...cardRef.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
+    const index = options.indexOf(document.activeElement as HTMLElement)
     const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
     options[next].focus()
   }

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import SegmentedControl from '../ui/SegmentedControl'
+import SegmentedControl, { type SegmentedOption } from '../ui/SegmentedControl'
+import type { ItemFacets, YesNoCounts } from '../../api/types'
 import { getItemFacets } from '../../api/items'
 import { formatNumber } from '../../utils/format'
 import {
@@ -9,6 +10,7 @@ import {
   STOCK_OPTIONS,
   TRANSACTED_OPTIONS,
   countActiveFilters,
+  type Filters,
 } from '../../utils/filters'
 import FilterPopover from './FilterPopover'
 import { ChecklistSection, DateRangeSection } from './FilterSections'
@@ -17,7 +19,7 @@ import dotOut from '../../assets/icons/dot-out.svg'
 import dotReserve from '../../assets/icons/dot-reserve.svg'
 import dotAdjust from '../../assets/icons/dot-adjust.svg'
 
-const TYPE_OPTIONS = [
+const TYPE_OPTIONS: SegmentedOption<string>[] = [
   { value: '', label: 'All' },
   { value: 'IN', label: 'IN', icon: dotIn, tone: 'in' },
   { value: 'OUT', label: 'OUT', icon: dotOut, tone: 'out' },
@@ -27,7 +29,7 @@ const TYPE_OPTIONS = [
 
 // The Added by choices. With "Added today" on: today's counts, and only users who added items
 // today (plus any already picked).
-function addedByOptions(users, draft) {
+function addedByOptions(users: ItemFacets['addedBy'] | undefined, draft: Filters) {
   if (!users || draft.added !== 'today') return users
   return users
     .filter((user) => user.todayCount > 0 || draft.addedBy.includes(user.value))
@@ -40,6 +42,19 @@ function addedByOptions(users, draft) {
 // and "Added by" filters (Items page only). withChecked: the Balance filter (marked correct or not;
 // Items page only). withTransacted: the Last transaction filter (has one or not; Items page only,
 // for users who see stock). align: see FilterPopover.
+type StockCounts = NonNullable<ItemFacets['stock']>
+
+interface FilterDropdownProps {
+  filters: Filters
+  onApply: (filters: Filters) => void
+  withEntryFilters?: boolean
+  withStock?: boolean
+  withAdded?: boolean
+  withChecked?: boolean
+  withTransacted?: boolean
+  align?: 'start' | 'end'
+}
+
 export default function FilterDropdown({
   filters,
   onApply,
@@ -49,8 +64,8 @@ export default function FilterDropdown({
   withChecked = false,
   withTransacted = false,
   align = 'end',
-}) {
-  const [facets, setFacets] = useState(null)
+}: FilterDropdownProps) {
+  const [facets, setFacets] = useState<ItemFacets | null>(null)
   const [facetsError, setFacetsError] = useState(false)
 
   // Fetched on every open, so the counts are current.
@@ -102,7 +117,7 @@ export default function FilterDropdown({
                     />
                     <span className="filter-option-label">{option.label}</span>
                     {option.value && facets && (
-                      <span className="filter-option-count">{formatNumber(facets.stock[option.value])}</span>
+                      <span className="filter-option-count">{formatNumber(facets.stock![option.value as keyof StockCounts])}</span>
                     )}
                   </label>
                 ))}
@@ -124,7 +139,7 @@ export default function FilterDropdown({
                     />
                     <span className="filter-option-label">{option.label}</span>
                     {option.value && facets?.checked && (
-                      <span className="filter-option-count">{formatNumber(facets.checked[option.value])}</span>
+                      <span className="filter-option-count">{formatNumber(facets.checked[option.value as keyof YesNoCounts])}</span>
                     )}
                   </label>
                 ))}
@@ -146,7 +161,7 @@ export default function FilterDropdown({
                     />
                     <span className="filter-option-label">{option.label}</span>
                     {option.value && facets?.transacted && (
-                      <span className="filter-option-count">{formatNumber(facets.transacted[option.value])}</span>
+                      <span className="filter-option-count">{formatNumber(facets.transacted[option.value as keyof YesNoCounts])}</span>
                     )}
                   </label>
                 ))}
@@ -188,7 +203,7 @@ export default function FilterDropdown({
               options={facets?.[facet]}
               error={facetsError}
               selected={draft[key]}
-              onChange={(values) => set({ [key]: values })}
+              onChange={(values) => set({ [key]: values } as Partial<Filters>)}
             />
           ))}
         </>
