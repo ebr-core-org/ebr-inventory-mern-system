@@ -1,16 +1,17 @@
-const jwt = require('jsonwebtoken');
-const bcrypt = require('bcryptjs');
-const User = require('../models/User');
-const HttpError = require('../utils/httpError');
-const { AUTH_COOKIE } = require('../middleware/auth');
-const { recordQuietly } = require('../services/audit.service');
-const { lockRemaining, recordFailure, clearFailures } = require('../services/loginThrottle.service');
-const { jwtSecret, jwtExpiresIn, nodeEnv } = require('../config/env');
+import type { CookieOptions, Request, Response } from 'express';
+import jwt from 'jsonwebtoken';
+import bcrypt from 'bcryptjs';
+import User from '../models/User';
+import HttpError from '../utils/httpError';
+import { AUTH_COOKIE } from '../middleware/auth';
+import { recordQuietly } from '../services/audit.service';
+import { lockRemaining, recordFailure, clearFailures } from '../services/loginThrottle.service';
+import { jwtSecret, jwtExpiresIn, nodeEnv } from '../config/env';
 
 // Compared against when the user doesn't exist, so response time doesn't reveal valid IDs.
 const DUMMY_HASH = bcrypt.hashSync('dummy-password', 12);
 
-const cookieOptions = {
+const cookieOptions: CookieOptions = {
   httpOnly: true,
   sameSite: 'lax',
   secure: nodeEnv === 'production',
@@ -18,7 +19,7 @@ const cookieOptions = {
 };
 
 // "1 minute", "2 minutes", "45 seconds".
-function waitText(ms) {
+function waitText(ms: number) {
   const seconds = Math.ceil(ms / 1000);
   if (seconds < 60) return `${seconds} second${seconds === 1 ? '' : 's'}`;
   const minutes = Math.ceil(seconds / 60);
@@ -26,7 +27,7 @@ function waitText(ms) {
 }
 
 // 429 with how long to wait, in the body (retryAfter, seconds) and the Retry-After header.
-function tooManyAttempts(ms) {
+function tooManyAttempts(ms: number) {
   const retryAfter = Math.ceil(ms / 1000);
   return new HttpError(429, `Too many failed login attempts. Please wait ${waitText(ms)} before trying again.`, {
     extra: { retryAfter },
@@ -36,7 +37,7 @@ function tooManyAttempts(ms) {
 
 // POST /api/auth/login. After 3 wrong passwords for a username (or 10 from one computer), logging in
 // is blocked for a minute, then longer after each further lockout (services/loginThrottle.service.js).
-async function login(req, res) {
+export async function login(req: Request, res: Response) {
   const userId = String(req.body?.userId ?? '').trim().toLowerCase();
   const password = String(req.body?.password ?? '');
   if (!userId || !password) throw new HttpError(400, 'Enter your username and password');
@@ -64,11 +65,13 @@ async function login(req, res) {
 
   await clearFailures(userId, req.ip);
 
-  const token = jwt.sign({ sub: user.id, role: user.role }, jwtSecret, { expiresIn: jwtExpiresIn });
-  const { exp } = jwt.decode(token);
+  // failure is null, so user is set. jwtExpiresIn: a time span such as "8h" (config/env).
+  const token = jwt.sign({ sub: user!.id, role: user!.role }, jwtSecret, { expiresIn: jwtExpiresIn as jwt.SignOptions['expiresIn'] });
+  // Signed just above with expiresIn, so it decodes to an object with exp.
+  const { exp } = jwt.decode(token) as jwt.JwtPayload & { exp: number };
 
-  user.lastLoginAt = new Date();
-  await user.save();
+  user!.lastLoginAt = new Date();
+  await user!.save();
 
   res.cookie(AUTH_COOKIE, token, { ...cookieOptions, maxAge: exp * 1000 - Date.now() });
   await recordQuietly(req, { action: 'auth.login', actor: user });
@@ -77,24 +80,24 @@ async function login(req, res) {
 
 // Works without a valid session (so a stale tab can always log out); logged only when the
 // cookie still says who is logging out.
-async function logout(req, res) {
+export async function logout(req: Request, res: Response) {
   const user = await userFromCookie(req);
   if (user) await recordQuietly(req, { action: 'auth.logout', actor: user });
   res.clearCookie(AUTH_COOKIE, cookieOptions);
   res.status(204).end();
 }
 
-async function userFromCookie(req) {
+async function userFromCookie(req: Request) {
   try {
-    const { sub } = jwt.verify(req.cookies?.[AUTH_COOKIE], jwtSecret);
+    // A missing or bad cookie throws, which returns null.
+    const { sub } = jwt.verify(req.cookies?.[AUTH_COOKIE], jwtSecret) as jwt.JwtPayload;
     return await User.findById(sub).lean();
   } catch {
     return null;
   }
 }
 
-function me(req, res) {
+export function me(req: Request, res: Response) {
   res.json({ user: req.user });
 }
 
-module.exports = { login, logout, me };
