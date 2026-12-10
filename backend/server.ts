@@ -1,11 +1,11 @@
-const mongoose = require('mongoose');
-const app = require('./src/app');
-const connectDB = require('./src/config/db');
-const { port } = require('./src/config/env');
-const logger = require('./src/config/logger');
-const { backfillItemIds } = require('./src/services/itemId.service');
-const { syncAuditRetention } = require('./src/services/audit.service');
-const { startClockCheck } = require('./src/services/clock.service');
+import mongoose from 'mongoose';
+import app from './src/app';
+import connectDB from './src/config/db';
+import { port } from './src/config/env';
+import logger from './src/config/logger';
+import { backfillItemIds } from './src/services/itemId.service';
+import { syncAuditRetention } from './src/services/audit.service';
+import { startClockCheck } from './src/services/clock.service';
 
 async function start() {
   try {
@@ -25,7 +25,8 @@ async function start() {
       logger.error({ err }, 'Could not update how long activity is kept'),
     );
     if (retention) {
-      const days = (seconds) => Math.round(seconds / 86400);
+      // from: what it was, which may be missing (the line then says NaN, as before).
+      const days = (seconds: number | undefined) => Math.round(seconds! / 86400);
       logger.info(`Activity log now keeps entries ${days(retention.to)} days (was ${days(retention.from)})`);
     }
   }

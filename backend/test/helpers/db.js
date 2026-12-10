@@ -28,7 +28,7 @@ function assertConnectedLocally() {
 async function connect(uri) {
   assertLocalUri(uri);
   await mongoose.connect(uri, { dbName: 'ebr_test' });
-  // Every model the app defines (app.js loads them all through the routes).
+  // Every model the app defines (app.ts loads them all through the routes).
   require('../../src/app');
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
 }

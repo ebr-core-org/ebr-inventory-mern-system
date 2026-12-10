@@ -1,5 +1,5 @@
-const express = require('express');
-const {
+import express from 'express';
+import {
   listItems,
   searchItems,
   findByItemId,
@@ -21,8 +21,8 @@ const {
   exportItems,
   exportItemList,
   listItemTransactions,
-} = require('../controllers/items.controller');
-const { requireAuth, requireRole, requirePermission, resolveCostCenter } = require('../middleware/auth');
+} from '../controllers/items.controller';
+import { requireAuth, requireRole, requirePermission, resolveCostCenter } from '../middleware/auth';
 
 const router = express.Router();
 const adminOnly = requireRole('admin');
@@ -65,4 +65,4 @@ router.post('/:id/restore', adminOnly, restoreItem);
 router.post('/:id/balance-check', adminOnly, markBalanceCorrect);
 router.delete('/:id/balance-check', adminOnly, unmarkBalanceCorrect);
 
-module.exports = router;
+export = router;

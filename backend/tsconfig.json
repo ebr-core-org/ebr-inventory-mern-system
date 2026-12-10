@@ -16,5 +16,5 @@
     "isolatedModules": true,
     "skipLibCheck": true
   },
-  "include": ["server.js", "src", "scripts", "test"]
+  "include": ["server.ts", "src", "scripts", "test"]
 }

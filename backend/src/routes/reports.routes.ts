@@ -1,5 +1,5 @@
-const { Router } = require('express');
-const {
+import { Router } from 'express';
+import {
   dailyReport,
   exportDailyReport,
   transactionReport,
@@ -7,8 +7,8 @@ const {
   reconcileReport,
   exportReconcileReport,
   exportStockcard,
-} = require('../controllers/reports.controller');
-const { requireAuth, requirePermission, resolveCostCenter } = require('../middleware/auth');
+} from '../controllers/reports.controller';
+import { requireAuth, requirePermission, resolveCostCenter } from '../middleware/auth';
 
 const router = Router();
 
@@ -30,4 +30,4 @@ const reconcile = requirePermission('reconcile');
 router.get('/reconcile/:itemId', reconcile, reconcileReport);
 router.get('/reconcile/:itemId/export', reconcile, exportReconcileReport);
 
-module.exports = router;
+export = router;

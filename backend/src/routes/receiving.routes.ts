@@ -1,6 +1,6 @@
-const { Router } = require('express');
-const { checkReportNo, createReceivingReport, createBatchOut, updateSlipDate } = require('../controllers/receiving.controller');
-const { requireAuth, requireRole, requirePermission, resolveCostCenter } = require('../middleware/auth');
+import { Router } from 'express';
+import { checkReportNo, createReceivingReport, createBatchOut, updateSlipDate } from '../controllers/receiving.controller';
+import { requireAuth, requireRole, requirePermission, resolveCostCenter } from '../middleware/auth';
 
 const router = Router();
 
@@ -12,4 +12,4 @@ router.post('/out', createBatchOut);
 // Admins move a whole slip (and every transaction on it) to another date.
 router.patch('/by-transaction/:transactionId/date', requireRole('admin'), updateSlipDate);
 
-module.exports = router;
+export = router;
