@@ -1,6 +1,6 @@
-const { Router } = require('express');
-const { createTransfer } = require('../controllers/transfers.controller');
-const { requireAuth, requirePermission } = require('../middleware/auth');
+import { Router } from 'express';
+import { createTransfer } from '../controllers/transfers.controller';
+import { requireAuth, requirePermission } from '../middleware/auth';
 
 const router = Router();
 
@@ -9,4 +9,4 @@ const router = Router();
 router.use(requireAuth, requirePermission('addTransactions'));
 router.post('/', createTransfer);
 
-module.exports = router;
+export = router;

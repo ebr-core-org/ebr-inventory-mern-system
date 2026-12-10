@@ -1,23 +1,23 @@
-const fs = require('fs');
-const path = require('path');
-const express = require('express');
-const cors = require('cors');
-const cookieParser = require('cookie-parser');
-const pinoHttp = require('pino-http');
-const logger = require('./config/logger');
-const { clientOrigin } = require('./config/env');
-const healthRoutes = require('./routes/health.routes');
-const authRoutes = require('./routes/auth.routes');
-const usersRoutes = require('./routes/users.routes');
-const itemRoutes = require('./routes/items.routes');
-const transactionRoutes = require('./routes/transactions.routes');
-const eventRoutes = require('./routes/events.routes');
-const auditRoutes = require('./routes/audit.routes');
-const receivingRoutes = require('./routes/receiving.routes');
-const transferRoutes = require('./routes/transfers.routes');
-const reportRoutes = require('./routes/reports.routes');
-const dashboardRoutes = require('./routes/dashboard.routes');
-const { notFound, errorHandler } = require('./middleware/error');
+import fs from 'fs';
+import path from 'path';
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import pinoHttp from 'pino-http';
+import logger from './config/logger';
+import { clientOrigin } from './config/env';
+import healthRoutes from './routes/health.routes';
+import authRoutes from './routes/auth.routes';
+import usersRoutes from './routes/users.routes';
+import itemRoutes from './routes/items.routes';
+import transactionRoutes from './routes/transactions.routes';
+import eventRoutes from './routes/events.routes';
+import auditRoutes from './routes/audit.routes';
+import receivingRoutes from './routes/receiving.routes';
+import transferRoutes from './routes/transfers.routes';
+import reportRoutes from './routes/reports.routes';
+import dashboardRoutes from './routes/dashboard.routes';
+import { notFound, errorHandler } from './middleware/error';
 
 const app = express();
 
@@ -67,4 +67,4 @@ if (fs.existsSync(clientDist)) {
 app.use(notFound);
 app.use(errorHandler);
 
-module.exports = app;
+export = app;

@@ -29,7 +29,7 @@ export function errorHandler(err: HandledError, req: Request, res: Response & { 
   }
 
   const status = err.status || err.statusCode || 500;
-  // The request log line (pino-http in app.js) picks this up, with the stack and request ID.
+  // The request log line (pino-http in app.ts) picks this up, with the stack and request ID.
   if (status >= 500) res.err = err;
   if (status < 500 && err.headers) res.set(err.headers);
   res.status(status).json({

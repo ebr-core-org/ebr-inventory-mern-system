@@ -1,5 +1,5 @@
-const { Router } = require('express');
-const {
+import { Router } from 'express';
+import {
   listTransactions,
   listBis,
   listBrr,
@@ -13,8 +13,8 @@ const {
   updateTransaction,
   adjustPreview,
   adjustToCount,
-} = require('../controllers/transactions.controller');
-const { requireAuth, requireRole, requirePermission, resolveCostCenter } = require('../middleware/auth');
+} from '../controllers/transactions.controller';
+import { requireAuth, requireRole, requirePermission, resolveCostCenter } from '../middleware/auth';
 
 const router = Router();
 // viewTransactions only reads the Transactions page (the list and one entry); the rest needs addTransactions.
@@ -38,4 +38,4 @@ router.post('/:id/rollback', requireRole('admin'), rollbackTransaction);
 router.patch('/:id', requireRole('admin'), updateTransaction);
 router.delete('/:id', canAdd, cancelReservation);
 
-module.exports = router;
+export = router;

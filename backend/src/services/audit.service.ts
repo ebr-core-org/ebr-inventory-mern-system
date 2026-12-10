@@ -107,7 +107,7 @@ export async function syncAuditRetention() {
   const ttl = indexes.find((index) => index.expireAfterSeconds != null);
   if (!ttl || ttl.expireAfterSeconds === RETENTION_SECONDS) return null;
 
-  // Only called once connected (server.js), so the connection has a db.
+  // Only called once connected (server.ts), so the connection has a db.
   await mongoose.connection.db!.command({
     collMod: AuditLog.collection.collectionName,
     index: { name: ttl.name, expireAfterSeconds: RETENTION_SECONDS },

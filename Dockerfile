@@ -17,7 +17,7 @@ RUN npm ci
 COPY backend/ ./
 RUN npm run build && npm prune --omit=dev
 
-# 3. Run the compiled backend, which also serves the built frontend (CLIENT_DIST, see backend/src/app.js).
+# 3. Run the compiled backend, which also serves the built frontend (CLIENT_DIST, see backend/src/app.ts).
 FROM node:22-alpine
 # Dates like "today" use the server's time zone; without this the container runs on UTC.
 RUN apk add --no-cache tzdata
