@@ -1,8 +1,7 @@
 {
   // TypeScript is added one file at a time (see TESTING.md, "TypeScript").
-  // For now tsc only checks (noEmit): .js files run as they are and are not type-checked
-  // (checkJs: false); every .ts file is checked in strict mode. How .ts files run in production
-  // is decided when the first backend file is converted.
+  // This config only checks (npm run typecheck): .js files are not type-checked (checkJs: false);
+  // every .ts file is checked in strict mode. tsconfig.build.json compiles the app for production.
   "compilerOptions": {
     "target": "ES2022",
     "module": "NodeNext",

@@ -31,6 +31,8 @@ jobs:
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - run: npm ci
       - run: npm run typecheck
+      # The production build the Dockerfile runs (tsconfig.build.json).
+      - run: npm run build
       # Tests only ever use a throwaway in-memory database: no secrets or real MONGO_URI here.
       - run: npm run test:cov
 
