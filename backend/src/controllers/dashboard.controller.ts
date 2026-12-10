@@ -59,7 +59,7 @@ export async function dashboard(req: Request, res: Response) {
         })
       : null,
     seesToday ? todayTotals(itemIds, day) : null,
-    seesEntries ? reservationMatch(req.costCenter, '').then((match: unknown) => countReservations(match, day)) : null,
+    seesEntries ? reservationMatch(req.costCenter, '').then((match) => countReservations(match, day)) : null,
     seesEntries ? recentEntries(itemIds) : null,
   ]);
 
