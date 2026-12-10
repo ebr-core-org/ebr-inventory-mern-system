@@ -13,7 +13,7 @@ import type { CostCenter, Permission } from '../../api/types'
 import './Sidebar.css'
 
 // permission: who can open the page, one or a list of any (admins can open all; none = everyone); keep in step with the
-// PermissionRoute/AdminRoute wrappers in App.jsx.
+// PermissionRoute/AdminRoute wrappers in App.tsx.
 interface SidebarLink {
   to: string
   label: string

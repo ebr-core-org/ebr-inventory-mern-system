@@ -11,7 +11,7 @@ function LoginStub() {
   return <p>Login page (back to {location.state?.from?.pathname ?? 'nowhere'})</p>
 }
 
-// The app's route guards (App.jsx), with simple pages behind them.
+// The app's route guards (App.tsx), with simple pages behind them.
 function renderAt(path, { user = null, isLoading = false } = {}) {
   render(
     <AuthContext.Provider value={{ user, isLoading }}>

@@ -16,7 +16,7 @@ import '../transactions/TransactionsPage.css'
 import './ReportsPage.css'
 
 // Reports: one card per report the user may open, each with its dates and a Generate button.
-// Open to users with any report permission (App.jsx); each card checks its own.
+// Open to users with any report permission (App.tsx); each card checks its own.
 export default function ReportsPage() {
   const { user } = useAuth()
 
