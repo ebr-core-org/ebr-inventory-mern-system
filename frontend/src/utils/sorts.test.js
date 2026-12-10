@@ -11,12 +11,14 @@ describe('readSort', () => {
   it("falls back to the page's default for a missing or unknown sort", () => {
     expect(readSort(params(''), ITEM_SORTS)).toBe('')
     expect(readSort(params('sort=price'), ITEM_SORTS)).toBe('')
-    expect(readSort(params('sort=category'), ITEM_SORTS)).toBe('') // a Daily Report sort only
-    expect(readSort(params('sort=category'), DAILY_REPORT_SORTS)).toBe('category')
+    expect(readSort(params('sort=item-id'), ITEM_SORTS)).toBe('') // a Daily Report sort only
+    expect(readSort(params('sort=item-id'), DAILY_REPORT_SORTS)).toBe('item-id')
+    expect(readSort(params('sort=category'), DAILY_REPORT_SORTS)).toBe('') // old links: now the default
   })
 
   it("names each page's default order", () => {
     expect(TRANSACTION_SORTS[0]).toEqual({ value: '', label: 'Recent activity' })
     expect(ITEM_SORTS[0]).toEqual({ value: '', label: 'Item ID' })
+    expect(DAILY_REPORT_SORTS[0]).toEqual({ value: '', label: 'Category (A–Z)' })
   })
 })

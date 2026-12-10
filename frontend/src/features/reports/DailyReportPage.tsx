@@ -34,7 +34,7 @@ const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 // Daily Report (design screen 06): every item's ending balance at the end of the chosen day,
 // from /reports/daily?date=YYYY-MM-DD. For a range (?from=&to=) each item also shows its
 // beginning balance when `from` starts and the net change. Pages on screen; Print prints every item.
-// ?sort= orders the rows (item ID, category, description or brand) on screen, in print and in Excel.
+// ?sort= orders the rows (category by default, item ID, description or brand) on screen, in print and in Excel.
 // The last finished request (see requestKey).
 interface ReportResponse {
   key: string | null
