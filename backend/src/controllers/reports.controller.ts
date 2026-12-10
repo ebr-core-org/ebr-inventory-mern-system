@@ -1,20 +1,39 @@
-const Item = require('../models/Item');
-const { ACTIVE } = require('../models/Item');
-const Transaction = require('../models/Transaction');
-const { LEDGER_ORDER } = require('../models/Transaction');
-const { buildSummaryReport, buildTransactionReport, buildReconcileReport, buildStockcard } = require('../services/summaryReport.service');
-const { record } = require('../services/audit.service');
-const { parseDay, today, parseObjectId } = require('../utils/parse');
-const { entryMatch } = require('../utils/filters');
-const { costCenterFileName, costCenterLabel } = require('../config/costCenters');
-const HttpError = require('../utils/httpError');
+import type { Request, Response } from 'express';
+import type mongoose from 'mongoose';
+import Item from '../models/Item';
+import Transaction from '../models/Transaction';
+import { buildSummaryReport, buildTransactionReport, buildReconcileReport, buildStockcard } from '../services/summaryReport.service';
+import { record } from '../services/audit.service';
+import { parseDay, today, parseObjectId } from '../utils/parse';
+import { entryMatch } from '../utils/filters';
+import { costCenterFileName, costCenterLabel, type CostCenter } from '../config/costCenters';
+import HttpError from '../utils/httpError';
+
+const { ACTIVE } = Item;
+const { LEDGER_ORDER } = Transaction;
+
+// The item fields the reports list. A type (not an interface) so it fits the report builders' rows.
+type ReportItemRow = {
+  _id: mongoose.Types.ObjectId;
+  itemId?: string | null;
+  category?: string | null;
+  code: string;
+  brand?: string | null;
+  typeDesign?: string | null;
+};
+
+// A MongoDB sort: field -> 1 or -1.
+type Sort = Record<string, 1 | -1>;
+
+// What a request's query holds (strings, or lists when a key repeats).
+type Query = Request['query'];
 
 // Each item's balance and last transaction date over its entries matching `dateMatch` (a
 // condition on `date`). Each entry's endingBalance is the running balance in ledger order
 // (balance.service.js), so an item's balance on a day is the endingBalance of its last entry
 // on or before it.
-async function balancesBy(itemIds, dateMatch) {
-  const balances = await Transaction.aggregate([
+async function balancesBy(itemIds: mongoose.Types.ObjectId[], dateMatch: Record<string, Date>) {
+  const balances = await Transaction.aggregate<{ _id: mongoose.Types.ObjectId; balance: number; lastTransactionDate: Date }>([
     { $match: { item: { $in: itemIds }, date: dateMatch } },
     // Ledger order (models/Transaction.js LEDGER_ORDER), per item.
     { $sort: { item: 1, isBalanceForwarded: -1, date: 1, _id: 1 } },
@@ -26,14 +45,14 @@ async function balancesBy(itemIds, dateMatch) {
 // The Daily Report's orders (?sort=): '' (the default) is category, the rest by item ID or
 // alphabetical. Each ends on _id so the order is always the same. Keep in step with frontend
 // utils/sorts.ts DAILY_REPORT_SORTS.
-const DAILY_SORTS = {
+export const DAILY_SORTS: Record<string, { label: string; sort: Sort }> = {
   '': { label: 'Category (A–Z)', sort: { category: 1, code: 1, brand: 1, typeDesign: 1, _id: 1 } },
   'item-id': { label: 'Item ID', sort: { itemId: 1, _id: 1 } },
   description: { label: 'Item description (A–Z)', sort: { code: 1, brand: 1, typeDesign: 1, _id: 1 } },
   brand: { label: 'Brand name (A–Z)', sort: { brand: 1, code: 1, typeDesign: 1, _id: 1 } },
 };
 
-function dailySort(query) {
+function dailySort(query: Query) {
   // 'category' was its own value before it became the default; old links still work.
   const value = query.sort === 'category' ? '' : String(query.sort ?? '');
   if (!DAILY_SORTS[value]) throw new HttpError(400, 'Sort must be item-id, description or brand');
@@ -44,12 +63,12 @@ function dailySort(query) {
 // its last transaction up to then. For a range (from < to) also its beginning balance: the stock
 // on hand when `from` starts, i.e. at the end of the day before. Items with no entries show 0.
 // sort: from DAILY_SORTS. Alphabetical orders are "natural": "2" before "10", case ignored.
-async function dailyRows(costCenter, from, to, sort = DAILY_SORTS[''].sort) {
+async function dailyRows(costCenter: CostCenter | undefined, from: Date, to: Date, sort: Sort = DAILY_SORTS[''].sort) {
   const items = await Item.find({ costCenter, ...ACTIVE })
     .sort(sort)
     .collation({ locale: 'en', numericOrdering: true })
     .select('itemId category code brand typeDesign')
-    .lean();
+    .lean<ReportItemRow[]>();
   const itemIds = items.map((item) => item._id);
   const isRange = from < to;
   const [ending, beginning] = await Promise.all([
@@ -59,20 +78,25 @@ async function dailyRows(costCenter, from, to, sort = DAILY_SORTS[''].sort) {
 
   return items.map((item) => {
     const end = ending.get(String(item._id));
-    const row = { ...item, endingBalance: end?.balance ?? 0, lastTransactionDate: end?.lastTransactionDate ?? null };
-    if (isRange) row.beginningBalance = beginning.get(String(item._id))?.balance ?? 0;
+    const row: ReportItemRow & { endingBalance: number; lastTransactionDate: Date | null; beginningBalance?: number } = {
+      ...item,
+      endingBalance: end?.balance ?? 0,
+      lastTransactionDate: end?.lastTransactionDate ?? null,
+    };
+    // isRange: beginning was fetched.
+    if (isRange) row.beginningBalance = beginning!.get(String(item._id))?.balance ?? 0;
     return row;
   });
 }
 
 // ?date=YYYY-MM-DD (one day) or ?from=&to= (a range) for the Daily Report.
-const dailyPeriod = (query) => reportPeriod({ from: query.from || query.date, to: query.to || query.date });
+const dailyPeriod = (query: Query) => reportPeriod({ from: query.from || query.date, to: query.to || query.date });
 
-const dayText = (date) => date.toISOString().slice(0, 10);
+const dayText = (date: Date) => date.toISOString().slice(0, 10);
 
 // GET /api/reports/daily?date=YYYY-MM-DD or ?from=&to=, &sort= — the Daily Report. All rows are returned
 // (≈1,800), so the page can print the whole report; it pages them on screen.
-async function dailyReport(req, res) {
+export async function dailyReport(req: Request, res: Response) {
   const { from, to } = dailyPeriod(req.query);
   const { sort } = dailySort(req.query);
   const rows = await dailyRows(req.costCenter, from, to, sort);
@@ -82,7 +106,7 @@ async function dailyReport(req, res) {
     to,
     asOf: to,
     generatedAt: new Date(),
-    preparedBy: req.user.name,
+    preparedBy: req.user!.name,
     rows,
     negativeCount: rows.filter((row) => row.endingBalance < 0).length,
   });
@@ -90,7 +114,7 @@ async function dailyReport(req, res) {
 
 // GET /api/reports/daily/export?date= or ?from=&to=, &sort= — the same report as an .xlsx, in the
 // Summary Report layout of the Items export (plus beginning balance and net change for a range).
-async function exportDailyReport(req, res) {
+export async function exportDailyReport(req: Request, res: Response) {
   const { from, to } = dailyPeriod(req.query);
   const { sort, label } = dailySort(req.query);
   const rows = await dailyRows(req.costCenter, from, to, sort);
@@ -100,24 +124,24 @@ async function exportDailyReport(req, res) {
     {
       beginningOf: from < to ? from : null,
       title: 'Daily Report',
-      costCenterName: costCenterLabel(req.costCenter),
-      preparedBy: req.user.name,
+      costCenterName: costCenterLabel(req.costCenter!),
+      preparedBy: req.user!.name,
       sortLabel: label,
     },
   );
   const period = from < to ? `${dayText(from)}_to_${dayText(to)}` : dayText(to);
-  const details = { date: dayText(to), count: rows.length };
+  const details: Record<string, unknown> = { date: dayText(to), count: rows.length };
   if (req.query.sort) details.sort = String(req.query.sort);
   if (from < to) details.from = dayText(from);
   await record(req, { action: 'report.export', details });
   res
-    .attachment(`EBR_Daily_Report_${costCenterFileName(req.costCenter)}_${period}.xlsx`)
+    .attachment(`EBR_Daily_Report_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
 
 // The report period from ?from=&to= (YYYY-MM-DD). One of them alone is a single day; neither is today.
-function reportPeriod(query) {
+function reportPeriod(query: Query) {
   const from = query.from ? parseDay(query.from, 'Start date') : null;
   const to = query.to ? parseDay(query.to, 'End date') : null;
   const period = { from: from ?? to ?? today(), to: to ?? from ?? today() };
@@ -129,14 +153,14 @@ function reportPeriod(query) {
 // `to` (both days included): their IN and OUT totals and net count adjustment for the period and their
 // ending balance at the end of `to`. Pending reservations and the opening balance forwarded entry are
 // not movements, so they aren't counted.
-async function transactionRows(costCenter, from, to) {
+async function transactionRows(costCenter: CostCenter | undefined, from: Date, to: Date) {
   const items = await Item.find({ costCenter, ...ACTIVE })
     .sort({ itemId: 1, _id: 1 })
     .select('itemId category code brand typeDesign')
-    .lean();
+    .lean<ReportItemRow[]>();
   const inPeriod = { $gte: ['$date', from] };
-  const quantityIf = (condition) => ({ $sum: { $cond: [{ $and: [inPeriod, condition] }, '$quantity', 0] } });
-  const totals = await Transaction.aggregate([
+  const quantityIf = (condition: unknown) => ({ $sum: { $cond: [{ $and: [inPeriod, condition] }, '$quantity', 0] } });
+  const totals = await Transaction.aggregate<{ _id: mongoose.Types.ObjectId; in: number; out: number; adjust: number; endingBalance: number }>([
     { $match: { item: { $in: items.map((item) => item._id) }, date: { $lte: to } } },
     // Ledger order (models/Transaction.js LEDGER_ORDER), per item, so $last is the balance at the end of `to`.
     { $sort: { item: 1, isBalanceForwarded: -1, date: 1, _id: 1 } },
@@ -157,7 +181,8 @@ async function transactionRows(costCenter, from, to) {
   const rows = items
     .filter((item) => byItem.has(String(item._id)))
     .map((item) => {
-      const t = byItem.get(String(item._id));
+      // Filtered to items with totals just above.
+      const t = byItem.get(String(item._id))!;
       return { ...item, in: t.in, out: t.out, adjust: t.adjust, endingBalance: t.endingBalance };
     });
   return {
@@ -171,69 +196,72 @@ async function transactionRows(costCenter, from, to) {
 
 // GET /api/reports/transactions?from=YYYY-MM-DD&to=YYYY-MM-DD — the Transaction Report: what moved
 // in the period, with a total. All rows are returned so the page can print the whole report.
-async function transactionReport(req, res) {
+export async function transactionReport(req: Request, res: Response) {
   const { from, to } = reportPeriod(req.query);
   const { rows, totals } = await transactionRows(req.costCenter, from, to);
-  res.json({ from, to, generatedAt: new Date(), preparedBy: req.user.name, rows, totals });
+  res.json({ from, to, generatedAt: new Date(), preparedBy: req.user!.name, rows, totals });
 }
 
 // GET /api/reports/transactions/export?from=&to= — the same report as an .xlsx.
-async function exportTransactionReport(req, res) {
+export async function exportTransactionReport(req: Request, res: Response) {
   const { from, to } = reportPeriod(req.query);
   const { rows, totals } = await transactionRows(req.costCenter, from, to);
   const buffer = await buildTransactionReport(rows, totals, from, to, {
-    costCenterName: costCenterLabel(req.costCenter),
-    preparedBy: req.user.name,
+    costCenterName: costCenterLabel(req.costCenter!),
+    preparedBy: req.user!.name,
   });
   const fromDay = from.toISOString().slice(0, 10);
   const toDay = to.toISOString().slice(0, 10);
   const period = fromDay === toDay ? fromDay : `${fromDay}_to_${toDay}`;
   await record(req, { action: 'report.transactions_export', details: { from: fromDay, to: toDay, count: rows.length } });
   res
-    .attachment(`EBR_Transaction_Report_${costCenterFileName(req.costCenter)}_${period}.xlsx`)
+    .attachment(`EBR_Transaction_Report_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
 
 // One item of the cost center (archived too, so old stock can still be reconciled) and its ledger,
 // oldest first, with who recorded each entry. ?from=&to= (YYYY-MM-DD, both optional) limit the entries.
-async function reconcileRows(costCenter, itemParam, query) {
+async function reconcileRows(costCenter: CostCenter | undefined, itemParam: string, query: Query) {
   const id = parseObjectId(itemParam, 'Item');
   const match = entryMatch({ from: query.from, to: query.to });
-  const item = await Item.findOne({ _id: id, costCenter }).select('itemId category code brand typeDesign balance archivedAt').lean();
+  const item = await Item.findOne({ _id: id, costCenter })
+    .select('itemId category code brand typeDesign balance archivedAt')
+    .lean<ReportItemRow & { balance: number; archivedAt?: Date | null }>();
   if (!item) throw new HttpError(404, 'Item not found');
   const transactions = await Transaction.find({ item: id, ...match })
     .sort(LEDGER_ORDER)
     .select('date type quantity countedQuantity adjustment customerName neededBy notes endingBalance isBalanceForwarded createdBy createdAt')
-    .populate('createdBy', 'userId name')
+    .populate<{ createdBy: { userId: string; name: string } | null }>('createdBy', 'userId name')
     .lean();
-  return { item, transactions, from: match?.date?.$gte ?? null, to: match?.date?.$lte ?? null };
+  const dates = (match as { date?: { $gte?: Date; $lte?: Date } } | undefined)?.date;
+  return { item, transactions, from: dates?.$gte ?? null, to: dates?.$lte ?? null };
 }
 
 // GET /api/reports/reconcile/:itemId?from=&to= — the Reconcile page: one item's transactions.
-async function reconcileReport(req, res) {
-  const { item, transactions, from, to } = await reconcileRows(req.costCenter, req.params.itemId, req.query);
-  res.json({ item, transactions, from, to, generatedAt: new Date(), preparedBy: req.user.name });
+export async function reconcileReport(req: Request, res: Response) {
+  const { item, transactions, from, to } = await reconcileRows(req.costCenter, req.params.itemId as string, req.query);
+  res.json({ item, transactions, from, to, generatedAt: new Date(), preparedBy: req.user!.name });
 }
 
 // GET /api/reports/reconcile/:itemId/export?from=&to= — the same transactions as an .xlsx.
-async function exportReconcileReport(req, res) {
-  const { item, transactions, from, to } = await reconcileRows(req.costCenter, req.params.itemId, req.query);
-  const buffer = await buildReconcileReport(item, transactions, {
+export async function exportReconcileReport(req: Request, res: Response) {
+  const { item, transactions, from, to } = await reconcileRows(req.costCenter, req.params.itemId as string, req.query);
+  const buffer = await buildReconcileReport(item, transactions as Parameters<typeof buildReconcileReport>[1], {
     from,
     to,
-    costCenterName: costCenterLabel(req.costCenter),
-    preparedBy: req.user.name,
+    costCenterName: costCenterLabel(req.costCenter!),
+    preparedBy: req.user!.name,
   });
   const fromDay = from && dayText(from);
   const toDay = to && dayText(to);
   const period = fromDay || toDay ? `${fromDay ?? 'start'}_to_${toDay ?? 'latest'}` : 'all';
-  const details = { itemId: item.itemId, code: item.code, count: transactions.length };
+  const details: Record<string, unknown> = { itemId: item.itemId, code: item.code, count: transactions.length };
   if (fromDay) details.from = fromDay;
   if (toDay) details.to = toDay;
   await record(req, { action: 'report.reconcile_export', details });
   res
-    .attachment(`EBR_Reconcile_${costCenterFileName(req.costCenter)}_${item.itemId}_${period}.xlsx`)
+    .attachment(`EBR_Reconcile_${costCenterFileName(req.costCenter!)}_${item.itemId}_${period}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
@@ -241,11 +269,11 @@ async function exportReconcileReport(req, res) {
 // The active items in the cost center with entries from `from` to `to` (both days included): those
 // entries in ledger order, and each item's balance when `from` starts (the end of the day before).
 // Items with no entries in the period are left out.
-async function stockcardRows(costCenter, from, to) {
+async function stockcardRows(costCenter: CostCenter | undefined, from: Date, to: Date) {
   const allItems = await Item.find({ costCenter, ...ACTIVE })
     .sort({ itemId: 1, _id: 1 })
     .select('itemId category code brand typeDesign')
-    .lean();
+    .lean<ReportItemRow[]>();
   const withEntries = new Set(
     (await Transaction.distinct('item', { item: { $in: allItems.map((item) => item._id) }, date: { $gte: from, $lte: to } })).map(String),
   );
@@ -258,23 +286,24 @@ async function stockcardRows(costCenter, from, to) {
       .select('item date type quantity countedQuantity customerName endingBalance isBalanceForwarded')
       .lean(),
   ]);
-  const transactionsByItem = new Map();
+  type StockcardEntry = Parameters<typeof buildStockcard>[1] extends Map<string, (infer E)[]> ? E : never;
+  const transactionsByItem = new Map<string, StockcardEntry[]>();
   for (const t of transactions) {
     const key = String(t.item);
     if (!transactionsByItem.has(key)) transactionsByItem.set(key, []);
-    transactionsByItem.get(key).push(t);
+    transactionsByItem.get(key)!.push(t as StockcardEntry);
   }
   const beginningByItem = new Map([...beginning].map(([key, b]) => [key, b.balance]));
   return { items, transactionsByItem, beginningByItem, count: transactions.length };
 }
 
 // GET /api/reports/stockcard/export?from=&to= — every item's stockcard for the period as an .xlsx.
-async function exportStockcard(req, res) {
+export async function exportStockcard(req: Request, res: Response) {
   const { from, to } = reportPeriod(req.query);
   const { items, transactionsByItem, beginningByItem, count } = await stockcardRows(req.costCenter, from, to);
   const buffer = await buildStockcard(items, transactionsByItem, beginningByItem, from, to, {
-    costCenterName: costCenterLabel(req.costCenter),
-    preparedBy: req.user.name,
+    costCenterName: costCenterLabel(req.costCenter!),
+    preparedBy: req.user!.name,
   });
   const fromDay = dayText(from);
   const toDay = dayText(to);
@@ -284,18 +313,8 @@ async function exportStockcard(req, res) {
     details: { from: fromDay, to: toDay, count: items.length, transactions: count },
   });
   res
-    .attachment(`EBR_Stockcard_${costCenterFileName(req.costCenter)}_${period}.xlsx`)
+    .attachment(`EBR_Stockcard_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
 
-module.exports = {
-  DAILY_SORTS,
-  dailyReport,
-  exportDailyReport,
-  transactionReport,
-  exportTransactionReport,
-  reconcileReport,
-  exportReconcileReport,
-  exportStockcard,
-};
