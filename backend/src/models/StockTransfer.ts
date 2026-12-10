@@ -1,6 +1,8 @@
-const mongoose = require('mongoose');
-const { COST_CENTER_VALUES } = require('../config/costCenters');
-const { LINE_LIMIT } = require('./ReceivingReport');
+import mongoose from 'mongoose';
+import { COST_CENTER_VALUES } from '../config/costCenters';
+import ReceivingReport from './ReceivingReport';
+
+const { LINE_LIMIT } = ReceivingReport;
 
 // Stock moved from one cost center to another (Stock Transfer on the Transactions page).
 // Each line is saved as two linked transactions: an OUT on the From item (in fromCostCenter) and
@@ -33,7 +35,7 @@ const stockTransferSchema = new mongoose.Schema(
     notes: { type: String, default: '', trim: true, maxlength: 300 },
     lines: {
       type: [lineSchema],
-      validate: { validator: (lines) => lines.length >= 1 && lines.length <= LINE_LIMIT, message: `1 to ${LINE_LIMIT} lines` },
+      validate: { validator: (lines: unknown[]) => lines.length >= 1 && lines.length <= LINE_LIMIT, message: `1 to ${LINE_LIMIT} lines` },
     },
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   },
@@ -45,17 +47,21 @@ stockTransferSchema.index({ 'lines.inTransaction': 1 });
 stockTransferSchema.index({ date: -1 });
 
 // The line holding a transaction, and which side of it the transaction is.
-stockTransferSchema.methods.lineOf = function lineOf(transactionId) {
+stockTransferSchema.methods.lineOf = function lineOf(transactionId: unknown) {
   const id = String(transactionId);
-  const index = this.lines.findIndex((l) => String(l.outTransaction) === id || String(l.inTransaction) === id);
+  const index = this.lines.findIndex((l: { outTransaction?: unknown; inTransaction?: unknown }) => String(l.outTransaction) === id || String(l.inTransaction) === id);
   if (index < 0) return null;
   const line = this.lines[index];
   return { index, line, side: String(line.outTransaction) === id ? 'OUT' : 'IN' };
 };
 
 // A line's two quantities, also for lines saved with a single quantity.
-const lineQuantities = (line) => ({ out: line.outQuantity ?? line.quantity, in: line.inQuantity ?? line.quantity });
+// quantity: lines saved before outQuantity / inQuantity.
+interface LineQuantityFields {
+  outQuantity?: number | null;
+  inQuantity?: number | null;
+  quantity?: number | null;
+}
+const lineQuantities = (line: LineQuantityFields) => ({ out: line.outQuantity ?? line.quantity, in: line.inQuantity ?? line.quantity });
 
-module.exports = mongoose.model('StockTransfer', stockTransferSchema);
-module.exports.LINE_LIMIT = LINE_LIMIT;
-module.exports.lineQuantities = lineQuantities;
+export = Object.assign(mongoose.model('StockTransfer', stockTransferSchema), { LINE_LIMIT, lineQuantities });

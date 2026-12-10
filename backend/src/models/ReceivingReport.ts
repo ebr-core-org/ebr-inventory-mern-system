@@ -1,5 +1,5 @@
-const mongoose = require('mongoose');
-const { COST_CENTER_VALUES, DEFAULT_COST_CENTER } = require('../config/costCenters');
+import mongoose from 'mongoose';
+import { COST_CENTER_VALUES, DEFAULT_COST_CENTER } from '../config/costCenters';
 
 // A batch slip entered from Add Transaction: the Bodega Receiving Report (BRR template, kind IN)
 // or a Batch Out slip (kind OUT). Each line is also saved as an IN or OUT transaction; this record
@@ -28,7 +28,7 @@ const receivingReportSchema = new mongoose.Schema(
     customerName: { type: String, default: '', maxlength: 120 },
     lines: {
       type: [lineSchema],
-      validate: { validator: (lines) => lines.length >= 1 && lines.length <= LINE_LIMIT, message: `1 to ${LINE_LIMIT} lines` },
+      validate: { validator: (lines: unknown[]) => lines.length >= 1 && lines.length <= LINE_LIMIT, message: `1 to ${LINE_LIMIT} lines` },
     },
     kind: { type: String, enum: KINDS, default: 'IN' },
     receivedBy: { type: String, default: '', maxlength: 80 }, // IN slips
@@ -43,9 +43,10 @@ receivingReportSchema.index({ date: -1 });
 // Finds the report a transaction came from (transaction details panel).
 receivingReportSchema.index({ 'lines.transaction': 1 });
 
-module.exports = mongoose.model('ReceivingReport', receivingReportSchema);
-module.exports.LINE_LIMIT = LINE_LIMIT;
-module.exports.UNITS = UNITS;
-module.exports.KINDS = KINDS;
-// Slips of one kind; IN also matches slips saved before kinds existed.
-module.exports.kindFilter = (kind) => (kind === 'OUT' ? { kind: 'OUT' } : { kind: { $ne: 'OUT' } });
+export = Object.assign(mongoose.model('ReceivingReport', receivingReportSchema), {
+  LINE_LIMIT,
+  UNITS,
+  KINDS,
+  // Slips of one kind; IN also matches slips saved before kinds existed.
+  kindFilter: (kind: string) => (kind === 'OUT' ? { kind: 'OUT' } : { kind: { $ne: 'OUT' } }),
+});
