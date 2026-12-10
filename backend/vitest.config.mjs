@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 //                database: test/helpers/db.js refuses anything but localhost).
 export default defineConfig({
   test: {
-    setupFiles: ['test/setup/env.js'],
+    setupFiles: ['test/setup/env.js', 'test/setup/typescript.js'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{js,ts}'],

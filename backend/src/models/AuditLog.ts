@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 // Every action an audit log entry can record. See services/audit.service.js.
 const ACTIONS = [
@@ -81,7 +81,7 @@ auditLogSchema.index({ 'target.id': 1, at: -1 });
 auditLogSchema.index({ at: 1 }, { expireAfterSeconds: RETENTION_SECONDS });
 
 // Append-only. (TTL expiry runs inside MongoDB, so it isn't blocked by this.)
-const WRITE_OPS = [
+const WRITE_OPS: mongoose.MongooseQueryOrDocumentMiddleware[] = [
   'updateOne',
   'updateMany',
   'findOneAndUpdate',
@@ -95,6 +95,4 @@ auditLogSchema.pre(WRITE_OPS, { document: true, query: true }, function refuse()
   throw new Error('Audit log entries cannot be changed or deleted');
 });
 
-module.exports = mongoose.model('AuditLog', auditLogSchema);
-module.exports.ACTIONS = ACTIONS;
-module.exports.RETENTION_SECONDS = RETENTION_SECONDS;
+export = Object.assign(mongoose.model('AuditLog', auditLogSchema), { ACTIONS, RETENTION_SECONDS });

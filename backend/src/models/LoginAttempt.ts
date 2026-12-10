@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 // How long a counter is kept after its last failed login. Then it starts over (services/loginThrottle.service.js).
 const FORGET_AFTER_SECONDS = 24 * 60 * 60;
@@ -19,4 +19,4 @@ const loginAttemptSchema = new mongoose.Schema(
 
 loginAttemptSchema.index({ updatedAt: 1 }, { expireAfterSeconds: FORGET_AFTER_SECONDS });
 
-module.exports = mongoose.model('LoginAttempt', loginAttemptSchema);
+export = mongoose.model('LoginAttempt', loginAttemptSchema);
