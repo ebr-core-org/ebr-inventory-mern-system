@@ -1,7 +1,7 @@
-const mongoose = require('mongoose');
-const bcrypt = require('bcryptjs');
-const { COST_CENTER_VALUES } = require('../config/costCenters');
-const { PERMISSION_VALUES } = require('../config/permissions');
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import { COST_CENTER_VALUES } from '../config/costCenters';
+import { PERMISSION_VALUES } from '../config/permissions';
 
 const SALT_ROUNDS = 12;
 const ROLES = ['admin', 'warehouse', 'encoder', 'accounting', 'sales'];
@@ -38,7 +38,7 @@ const userSchema = new mongoose.Schema(
   {
     timestamps: true,
     toJSON: {
-      transform: (doc, ret) => {
+      transform: (doc, ret: { passwordHash?: string; __v?: number }) => {
         delete ret.passwordHash;
         delete ret.__v;
         return ret;
@@ -47,13 +47,12 @@ const userSchema = new mongoose.Schema(
   },
 );
 
-userSchema.methods.setPassword = async function setPassword(password) {
+userSchema.methods.setPassword = async function setPassword(password: string) {
   this.passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
 };
 
-userSchema.methods.checkPassword = function checkPassword(password) {
+userSchema.methods.checkPassword = function checkPassword(password: string) {
   return bcrypt.compare(password, this.passwordHash);
 };
 
-module.exports = mongoose.model('User', userSchema);
-module.exports.ROLES = ROLES;
+export = Object.assign(mongoose.model('User', userSchema), { ROLES });

@@ -1,5 +1,5 @@
-const mongoose = require('mongoose');
-const { COST_CENTER_VALUES, DEFAULT_COST_CENTER } = require('../config/costCenters');
+import mongoose from 'mongoose';
+import { COST_CENTER_VALUES, DEFAULT_COST_CENTER } from '../config/costCenters';
 
 // Type / Design values used in the Excel workbook. New ones can still be typed in.
 const DEFAULT_TYPES = [
@@ -63,14 +63,14 @@ const CATEGORIES = [
 ];
 
 // Trim, collapse inner spaces and uppercase, so "155 R12  arisun " and "155 R12 ARISUN" are the same item.
-const normalize = (value) => String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+const normalize = (value: unknown) => String(value ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
 
 // Other spellings of a brand, saved as the main one, so the Brand list has one GOODYEAR.
-const BRAND_ALIASES = {
+const BRAND_ALIASES: Record<string, string> = {
   'GOOD YEAR': 'GOODYEAR',
   'GOOD-YEAR': 'GOODYEAR',
 };
-const normalizeBrand = (value) => {
+const normalizeBrand = (value: unknown) => {
   const brand = normalize(value);
   return BRAND_ALIASES[brand] ?? brand;
 };
@@ -98,7 +98,7 @@ const itemSchema = new mongoose.Schema(
       type: Number,
       default: null,
       min: [0, 'Low stock threshold must be 0 or more'],
-      validate: { validator: (v) => v == null || Number.isInteger(v), message: 'Low stock threshold must be a whole number' },
+      validate: { validator: (v: number | null) => v == null || Number.isInteger(v), message: 'Low stock threshold must be a whole number' },
     },
 
     // Kept in sync by services/balance.service.js. Never set these directly.
@@ -149,9 +149,13 @@ itemSchema.statics.normalizeBrand = normalizeBrand;
 // Not archived. Also matches items saved before archiving existed (no archivedAt field).
 const ACTIVE = { archivedAt: null };
 
-module.exports = mongoose.model('Item', itemSchema);
-module.exports.DEFAULT_TYPES = DEFAULT_TYPES;
-module.exports.DEFAULT_BRANDS = DEFAULT_BRANDS;
-module.exports.BRAND_ALIASES = BRAND_ALIASES;
-module.exports.CATEGORIES = CATEGORIES;
-module.exports.ACTIVE = ACTIVE;
+// normalize and normalizeBrand are also schema statics (above); listed here so TypeScript knows them.
+export = Object.assign(mongoose.model('Item', itemSchema), {
+  normalize,
+  normalizeBrand,
+  DEFAULT_TYPES,
+  DEFAULT_BRANDS,
+  BRAND_ALIASES,
+  CATEGORIES,
+  ACTIVE,
+});

@@ -23,18 +23,20 @@ async function balancesBy(itemIds, dateMatch) {
   return new Map(balances.map((b) => [String(b._id), b]));
 }
 
-// The Daily Report's orders (?sort=): '' is item ID, the rest alphabetical. Each ends on _id so
-// the order is always the same. Keep in step with frontend utils/sorts.js DAILY_REPORT_SORTS.
+// The Daily Report's orders (?sort=): '' (the default) is category, the rest by item ID or
+// alphabetical. Each ends on _id so the order is always the same. Keep in step with frontend
+// utils/sorts.ts DAILY_REPORT_SORTS.
 const DAILY_SORTS = {
-  '': { label: 'Item ID', sort: { itemId: 1, _id: 1 } },
-  category: { label: 'Category (A–Z)', sort: { category: 1, code: 1, brand: 1, typeDesign: 1, _id: 1 } },
+  '': { label: 'Category (A–Z)', sort: { category: 1, code: 1, brand: 1, typeDesign: 1, _id: 1 } },
+  'item-id': { label: 'Item ID', sort: { itemId: 1, _id: 1 } },
   description: { label: 'Item description (A–Z)', sort: { code: 1, brand: 1, typeDesign: 1, _id: 1 } },
   brand: { label: 'Brand name (A–Z)', sort: { brand: 1, code: 1, typeDesign: 1, _id: 1 } },
 };
 
 function dailySort(query) {
-  const value = String(query.sort ?? '');
-  if (!DAILY_SORTS[value]) throw new HttpError(400, 'Sort must be category, description or brand');
+  // 'category' was its own value before it became the default; old links still work.
+  const value = query.sort === 'category' ? '' : String(query.sort ?? '');
+  if (!DAILY_SORTS[value]) throw new HttpError(400, 'Sort must be item-id, description or brand');
   return DAILY_SORTS[value];
 }
 

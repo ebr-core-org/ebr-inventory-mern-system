@@ -17,10 +17,11 @@ const SORT_CHOICES: SortChoice[] = [
 export const TRANSACTION_SORTS: SortChoice[] = [{ value: '', label: 'Recent activity' }, ...SORT_CHOICES]
 export const ITEM_SORTS: SortChoice[] = [{ value: '', label: 'Item ID' }, ...SORT_CHOICES]
 
-// The Daily Report's ?sort= choices. Keep in step with backend reports.controller.js DAILY_SORTS.
+// The Daily Report's ?sort= choices; '' (the default) is category.
+// Keep in step with backend reports.controller.js DAILY_SORTS.
 export const DAILY_REPORT_SORTS: SortChoice[] = [
-  { value: '', label: 'Item ID' },
-  { value: 'category', label: 'Category (A–Z)' },
+  { value: '', label: 'Category (A–Z)' },
+  { value: 'item-id', label: 'Item ID' },
   { value: 'description', label: 'Item description (A–Z)' },
   { value: 'brand', label: 'Brand name (A–Z)' },
 ]

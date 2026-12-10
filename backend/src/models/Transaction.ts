@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+import mongoose from 'mongoose';
 
 const BALANCE_FORWARDED = 'BALANCE FORWARDED';
 
@@ -22,7 +22,7 @@ const transactionSchema = new mongoose.Schema(
       validate: [
         { validator: Number.isInteger, message: 'Quantity must be a whole number' },
         {
-          validator(value) {
+          validator(this: { type?: string }, value: number) {
             return value >= (this.type === 'ADJUST' ? 0 : 1);
           },
           message: 'Quantity must be at least 1',
@@ -63,11 +63,12 @@ transactionSchema.index({ transfer: 1 }, { sparse: true });
 
 // The BALANCE FORWARDED entry's type and quantity for an opening balance: IN for stock on hand,
 // OUT for a negative opening balance (quantity is always 1 or more). Call only with a balance other than 0.
-const openingEntry = (balance) => ({ type: balance > 0 ? 'IN' : 'OUT', quantity: Math.abs(balance) });
+const openingEntry = (balance: number) => ({ type: balance > 0 ? 'IN' : 'OUT', quantity: Math.abs(balance) });
 
-module.exports = mongoose.model('Transaction', transactionSchema);
-module.exports.BALANCE_FORWARDED = BALANCE_FORWARDED;
-module.exports.TYPES = TYPES;
-module.exports.ENTRY_TYPES = ENTRY_TYPES;
-module.exports.openingEntry = openingEntry;
-module.exports.LEDGER_ORDER = { isBalanceForwarded: -1, date: 1, _id: 1 };
+export = Object.assign(mongoose.model('Transaction', transactionSchema), {
+  BALANCE_FORWARDED,
+  TYPES,
+  ENTRY_TYPES,
+  openingEntry,
+  LEDGER_ORDER: { isBalanceForwarded: -1, date: 1, _id: 1 },
+});

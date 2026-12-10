@@ -72,7 +72,7 @@ describe('Daily Report', () => {
 
   it('lists every active item of the cost center, with 0 for items without entries', async () => {
     const res = await as(admin).get('/api/reports/daily?date=2026-11-20');
-    expect(res.body.rows.map((row) => row.itemId)).toEqual(['ITM-00001', 'ITM-00002']);
+    expect(res.body.rows.map((row) => row.itemId).sort()).toEqual(['ITM-00001', 'ITM-00002']);
     expect(rowOf(res, b)).toMatchObject({ endingBalance: 0, lastTransactionDate: null });
     expect(res.body.preparedBy).toBe('Ana Admin');
   });
@@ -95,13 +95,18 @@ describe('Daily Report', () => {
     expect(res.body.to).toBe(day('2026-11-28').toISOString());
   });
 
-  it('sorts by category', async () => {
-    const res = await as(admin).get('/api/reports/daily?date=2026-11-20&sort=category');
+  it.each(['', '&sort=category'])('sorts by category by default (%j)', async (query) => {
+    const res = await as(admin).get(`/api/reports/daily?date=2026-11-20${query}`);
     expect(res.body.rows.map((row) => row.category)).toEqual(['BATTERIES', 'TUBES']);
   });
 
+  it('sorts by item ID when asked', async () => {
+    const res = await as(admin).get('/api/reports/daily?date=2026-11-20&sort=item-id');
+    expect(res.body.rows.map((row) => row.itemId)).toEqual(['ITM-00001', 'ITM-00002']);
+  });
+
   it.each([
-    ['?date=2026-11-20&sort=price', 'Sort must be category, description or brand'],
+    ['?date=2026-11-20&sort=price', 'Sort must be item-id, description or brand'],
     ['?from=2026-11-20&to=2026-11-10', 'Start date must be on or before end date'],
     ['?date=2026-02-30', 'Start date is not a valid date'], // one day is used as both start and end
     ['?from=2026-11-01&to=2026-11-31', 'End date is not a valid date'],
