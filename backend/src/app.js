@@ -56,7 +56,9 @@ app.use('/api/dashboard', dashboardRoutes);
 
 // Serve the built frontend (npm run build in frontend/) so one port hosts the whole app.
 // Any non-API path gets index.html and React Router takes it from there.
-const clientDist = path.join(__dirname, '../../frontend/dist');
+// CLIENT_DIST: where it is when the compiled backend runs from dist/ (set in the Dockerfile);
+// otherwise it's found next to the sources.
+const clientDist = process.env.CLIENT_DIST || path.join(__dirname, '../../frontend/dist');
 if (fs.existsSync(clientDist)) {
   app.use(express.static(clientDist));
   app.get(/^(?!\/api).*/, (req, res) => res.sendFile(path.join(clientDist, 'index.html')));
