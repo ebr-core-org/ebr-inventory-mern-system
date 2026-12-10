@@ -1,9 +1,10 @@
-const mongoose = require('mongoose');
-const { clockStatus } = require('../services/clock.service');
+import type { Request, Response } from 'express';
+import mongoose from 'mongoose';
+import { clockStatus } from '../services/clock.service';
 
 const DB_STATES = ['disconnected', 'connected', 'connecting', 'disconnecting'];
 
-function getHealth(req, res) {
+export function getHealth(req: Request, res: Response) {
   const db = DB_STATES[mongoose.connection.readyState] || 'unknown';
   res.status(db === 'connected' ? 200 : 503).json({
     status: db === 'connected' ? 'ok' : 'degraded',
@@ -15,4 +16,3 @@ function getHealth(req, res) {
   });
 }
 
-module.exports = { getHealth };

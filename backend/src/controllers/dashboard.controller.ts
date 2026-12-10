@@ -1,9 +1,12 @@
-const Item = require('../models/Item');
-const { ACTIVE } = require('../models/Item');
-const Transaction = require('../models/Transaction');
-const { reservationMatch, countReservations } = require('./transactions.controller');
-const { can } = require('../config/permissions');
-const { today } = require('../utils/parse');
+import type { Request, Response } from 'express';
+import type mongoose from 'mongoose';
+import Item from '../models/Item';
+import Transaction from '../models/Transaction';
+import { reservationMatch, countReservations } from './transactions.controller';
+import { can } from '../config/permissions';
+import { today } from '../utils/parse';
+
+const { ACTIVE } = Item;
 
 const RECENT_ENTRIES = 6;
 
@@ -13,16 +16,16 @@ const SEES_STOCK = ['addTransactions', 'viewItemStock', 'viewDailyReport', 'view
 
 // Today's IN and OUT quantities in the cost center. Like the Transaction Report, pending
 // reservations and opening balances are not movements.
-async function todayTotals(itemIds, day) {
+async function todayTotals(itemIds: mongoose.Types.ObjectId[], day: Date) {
   const totals = await Transaction.aggregate([
     { $match: { item: { $in: itemIds }, date: day, type: { $in: ['IN', 'OUT'] }, isBalanceForwarded: { $ne: true } } },
     { $group: { _id: '$type', quantity: { $sum: '$quantity' } } },
   ]);
-  const byType = Object.fromEntries(totals.map((t) => [t._id, t.quantity]));
+  const byType: Record<string, number> = Object.fromEntries(totals.map((t) => [t._id, t.quantity]));
   return { in: byType.IN ?? 0, out: byType.OUT ?? 0 };
 }
 
-async function recentEntries(itemIds) {
+async function recentEntries(itemIds: mongoose.Types.ObjectId[]) {
   return Transaction.find({ item: { $in: itemIds }, isBalanceForwarded: { $ne: true } })
     .sort({ createdAt: -1, _id: -1 })
     .limit(RECENT_ENTRIES)
@@ -33,7 +36,7 @@ async function recentEntries(itemIds) {
 
 // GET /api/dashboard — the home page's numbers for the cost center. Each section is only
 // included for users who can see that data elsewhere in the app (null otherwise).
-async function dashboard(req, res) {
+export async function dashboard(req: Request, res: Response) {
   const user = req.user;
   const itemFilter = { costCenter: req.costCenter, ...ACTIVE };
   const seesStock = SEES_STOCK.some((p) => can(user, p));
@@ -42,7 +45,7 @@ async function dashboard(req, res) {
   const seesEntries = can(user, 'addTransactions');
   const day = today();
 
-  const itemIds = seesToday || seesEntries ? await Item.distinct('_id', itemFilter) : [];
+  const itemIds = (seesToday || seesEntries ? await Item.distinct('_id', itemFilter) : []) as mongoose.Types.ObjectId[];
   const [items, outOfStock, lowStock, totals, reservations, recent] = await Promise.all([
     seesItems ? Item.countDocuments(itemFilter) : null,
     seesStock ? Item.countDocuments({ ...itemFilter, balance: 0 }) : null,
@@ -56,7 +59,7 @@ async function dashboard(req, res) {
         })
       : null,
     seesToday ? todayTotals(itemIds, day) : null,
-    seesEntries ? reservationMatch(req.costCenter, '').then((match) => countReservations(match, day)) : null,
+    seesEntries ? reservationMatch(req.costCenter, '').then((match: unknown) => countReservations(match, day)) : null,
     seesEntries ? recentEntries(itemIds) : null,
   ]);
 
@@ -69,4 +72,3 @@ async function dashboard(req, res) {
   });
 }
 
-module.exports = { dashboard };

@@ -1,12 +1,15 @@
-const { addClient } = require('../services/events.service');
-const { userCostCenters } = require('../config/costCenters');
+import type { Request, Response } from 'express';
+import { addClient } from '../services/events.service';
+import { userCostCenters } from '../config/costCenters';
 
 // Proxies and routers drop connections that stay silent too long.
 const HEARTBEAT_MS = 25_000;
 
 // GET /api/events — keeps the response open and pushes changes as they happen,
 // so every PC sees new items and transactions without refreshing.
-function streamEvents(req, res) {
+// Behind requireAuth, so req.user is set.
+export function streamEvents(req: Request, res: Response) {
+  const user = req.user!;
   res.set({
     'Content-Type': 'text/event-stream',
     // no-transform: stops Cloudflare (tunnels) from compressing the stream, which holds
@@ -19,10 +22,10 @@ function streamEvents(req, res) {
   res.write('retry: 3000\n\n'); // the browser reconnects 3 s after a drop
 
   const removeClient = addClient(res, {
-    userId: req.user._id,
-    role: req.user.role,
-    permissions: req.user.permissions,
-    costCenters: userCostCenters(req.user),
+    userId: user._id,
+    role: user.role,
+    permissions: user.permissions,
+    costCenters: userCostCenters(user),
   });
   const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
 
@@ -32,4 +35,3 @@ function streamEvents(req, res) {
   });
 }
 
-module.exports = { streamEvents };
