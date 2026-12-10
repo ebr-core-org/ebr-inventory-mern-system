@@ -1,22 +1,53 @@
-const mongoose = require('mongoose');
-const Item = require('../models/Item');
-const Transaction = require('../models/Transaction');
-const ItemImport = require('../models/ItemImport');
-const ReceivingReport = require('../models/ReceivingReport');
-const User = require('../models/User');
-const { DEFAULT_TYPES, DEFAULT_BRANDS, CATEGORIES, ACTIVE } = require('../models/Item');
-const { BALANCE_FORWARDED, openingEntry } = require('../models/Transaction');
-const { recalculateItem, balanceOn } = require('../services/balance.service');
-const { nextItemIds, parseItemId } = require('../services/itemId.service');
-const { readSummaryReport, buildSummaryReport, buildItemList } = require('../services/summaryReport.service');
-const { broadcast, sourceClientId, EVERYONE } = require('../services/events.service');
-const { record, diff, describe, itemTarget } = require('../services/audit.service');
-const HttpError = require('../utils/httpError');
-const { today, parseDay, parseWholeNumber, parseObjectId, allWordsFilter, parsePage } = require('../utils/parse');
-const { NO_BRAND, itemConditions, entryMatch, andFilter, itemSort, startOfToday } = require('../utils/filters');
-const { findSimilarItems } = require('../services/similarItems.service');
-const { costCenterFileName, costCenterLabel } = require('../config/costCenters');
-const { can } = require('../config/permissions');
+import type { Request, Response } from 'express';
+import mongoose from 'mongoose';
+import Item from '../models/Item';
+import Transaction from '../models/Transaction';
+import ItemImport from '../models/ItemImport';
+import ReceivingReport from '../models/ReceivingReport';
+import User from '../models/User';
+import { recalculateItem, balanceOn } from '../services/balance.service';
+import { nextItemIds, parseItemId } from '../services/itemId.service';
+import { readSummaryReport, buildSummaryReport, buildItemList, type ImportedRow } from '../services/summaryReport.service';
+import { broadcast, sourceClientId, EVERYONE } from '../services/events.service';
+import { record, diff, describe, itemTarget } from '../services/audit.service';
+import HttpError from '../utils/httpError';
+import { today, parseDay, parseWholeNumber, parseObjectId, allWordsFilter, parsePage } from '../utils/parse';
+import { NO_BRAND, itemConditions, entryMatch, andFilter, itemSort, startOfToday } from '../utils/filters';
+import { findSimilarItems } from '../services/similarItems.service';
+import { costCenterFileName, costCenterLabel, type CostCenter } from '../config/costCenters';
+import { can } from '../config/permissions';
+
+const { DEFAULT_TYPES, DEFAULT_BRANDS, CATEGORIES, ACTIVE } = Item;
+const { BALANCE_FORWARDED, openingEntry } = Transaction;
+
+// What a request's query (or a batch's saved query) holds.
+type Query = Record<string, unknown>;
+// A MongoDB filter, built up from the request.
+type Filter = Record<string, any>; // TODO(ts): a typed Item filter
+
+// An item as the endpoints read it (lean), with the ITEM_FIELDS they select.
+interface ItemRow {
+  _id: mongoose.Types.ObjectId;
+  itemId?: string | null;
+  category?: string | null;
+  code: string;
+  brand: string;
+  typeDesign: string;
+  balance?: number;
+  balanceForwarded?: number;
+  archivedAt?: Date | null;
+  [field: string]: unknown;
+}
+
+// The fields Add Item and Edit Item accept (parseItemFields).
+interface ItemFields {
+  category: string;
+  code: string;
+  brand: string;
+  typeDesign: string;
+  balanceForwarded: number;
+  lowStockThreshold: number | null;
+}
 
 // What users without viewItemStock see of an item: its details and current ending balance,
 // but nothing about its transactions (no last transaction date or type, no count).
@@ -27,10 +58,10 @@ const ITEM_FIELDS =
 // GET /api/items?search=&stock=&checked=&transacted=&category=&typeDesign=&brand=&archived=&sort=&page=&limit=
 // Every item in the cost center, by item ID or ?sort= (see utils/filters.js itemSort) (Items page). See utils/filters.js for the filters.
 // ?archived=1 lists the archived items instead.
-async function listItems(req, res) {
+export async function listItems(req: Request, res: Response) {
   const { page, limit, skip } = parsePage(req.query, { defaultLimit: 25, maxLimit: 100 });
   const seesStock = can(req.user, 'viewItemStock');
-  if (req.query.archived === '1' && req.user.role !== 'admin') throw new HttpError(403, 'You do not have access to this action');
+  if (req.query.archived === '1' && req.user!.role !== 'admin') throw new HttpError(403, 'You do not have access to this action');
   // Without stock details they can't filter by stock or last transaction either.
   const filter = itemsPageFilter(req.costCenter, seesStock ? req.query : { ...req.query, stock: '', transacted: '' });
 
@@ -57,22 +88,22 @@ async function listItems(req, res) {
 }
 
 // { userId: name } for the Added by filter's chips, or undefined when it isn't set.
-async function addedByNames(addedBy) {
-  const ids = [].concat(addedBy ?? []).filter(Boolean);
+async function addedByNames(addedBy: unknown) {
+  const ids = ([] as unknown[]).concat(addedBy ?? []).filter(Boolean);
   if (!ids.length) return undefined;
-  const users = await User.find({ _id: { $in: ids } }).select('name').lean();
+  const users = await User.find({ _id: { $in: ids as string[] } }).select('name').lean();
   return Object.fromEntries(users.map((user) => [String(user._id), user.name]));
 }
 
 // The Balance filter (Items page only): marked correct, or not.
-const CHECKED_FILTERS = {
+const CHECKED_FILTERS: Record<string, Filter> = {
   yes: { balanceCheck: { $ne: null } },
   no: { balanceCheck: null },
 };
 
 // The Last transaction filter (Items page only): has any ledger entry (BALANCE FORWARDED counts), or none.
 // null also matches items without the field.
-const TRANSACTED_FILTERS = {
+const TRANSACTED_FILTERS: Record<string, Filter> = {
   yes: { lastTransactionDate: { $ne: null } },
   no: { lastTransactionDate: null },
 };
@@ -80,8 +111,8 @@ const TRANSACTED_FILTERS = {
 // The Items page's cost center, search, filters and Active / Archived view as one Item filter.
 // Shared by the list and the batch actions, so "all matching" means what the page shows.
 // ?checked=yes|no: balance marked correct or not. ?transacted=yes|no: has a last transaction or not.
-function itemsPageFilter(costCenter, query) {
-  const conditions = [{ costCenter }, ...itemConditions(query)];
+function itemsPageFilter(costCenter: CostCenter | undefined, query: Query): Filter {
+  const conditions: unknown[] = [{ costCenter }, ...itemConditions(query)];
   conditions.push(query.archived === '1' ? { archivedAt: { $ne: null } } : ACTIVE);
   const checked = String(query.checked ?? '').toLowerCase();
   if (checked) {
@@ -99,7 +130,7 @@ function itemsPageFilter(costCenter, query) {
 }
 
 // GET /api/items/search?q= — item code lookup for Add Transaction.
-async function searchItems(req, res) {
+export async function searchItems(req: Request, res: Response) {
   const q = Item.normalize(req.query.q);
   if (!q) return res.json({ items: [] });
 
@@ -107,54 +138,55 @@ async function searchItems(req, res) {
     .select(ITEM_FIELDS)
     .sort({ code: 1, brand: 1, typeDesign: 1 })
     .limit(20)
-    .lean();
+    .lean<ItemRow[]>();
 
   // Codes that start with what was typed come first.
-  items.sort((a, b) => b.code.startsWith(q) - a.code.startsWith(q));
+  items.sort((a, b) => Number(b.code.startsWith(q)) - Number(a.code.startsWith(q)));
   res.json({ items });
 }
 
 // GET /api/items/similar?code= — Add Item's "Do you mean this item?": up to 3 existing items in the
 // cost center (archived too) whose description is close to `code`. No stock details.
-async function similarItems(req, res) {
+export async function similarItems(req: Request, res: Response) {
   res.json({ items: await findSimilarItems(req.costCenter, req.query.code) });
 }
 
 // GET /api/items/by-item-id/:itemId — Add Transaction's Item ID field. Accepts "ITM-00012" or just "12".
-async function findByItemId(req, res) {
+export async function findByItemId(req: Request, res: Response) {
   const itemId = parseItemId(req.params.itemId);
   if (!itemId) throw new HttpError(400, 'Enter an item ID like ITM-00012');
-  const item = await Item.findOne({ costCenter: req.costCenter, itemId }).select(ITEM_FIELDS).lean();
+  const item = await Item.findOne({ costCenter: req.costCenter, itemId }).select(ITEM_FIELDS).lean<ItemRow>();
   if (!item) throw new HttpError(404, `No item has the ID ${itemId} in this cost center`);
   if (item.archivedAt) throw new HttpError(409, `${itemId} is archived. Restore it on the Items page first.`);
   res.json({ item });
 }
 
 // GET /api/items/types — Type / Design choices for Add Item.
-async function listTypes(req, res) {
-  const used = await Item.distinct('typeDesign', { costCenter: req.costCenter });
+export async function listTypes(req: Request, res: Response) {
+  const used: string[] = await Item.distinct('typeDesign', { costCenter: req.costCenter });
   const types = [...new Set([...DEFAULT_TYPES, ...used.filter(Boolean)])].sort();
   res.json({ types });
 }
 
 // GET /api/items/brands — Brand name choices for Add Item and Edit Item: the default brands and
 // every brand already used in the cost center, A–Z.
-async function listBrands(req, res) {
-  const used = await Item.distinct('brand', { costCenter: req.costCenter });
+export async function listBrands(req: Request, res: Response) {
+  const used: string[] = await Item.distinct('brand', { costCenter: req.costCenter });
   const brands = [...new Set([...DEFAULT_BRANDS, ...used.filter(Boolean)])].sort();
   res.json({ brands });
 }
 
 // GET /api/items/facets — choices and counts for the filter dropdown.
-async function listFacets(req, res) {
-  const countBy = (field) => [
+export async function listFacets(req: Request, res: Response) {
+  const countBy = (field: string): mongoose.PipelineStage.FacetPipelineStage[] => [
     { $match: { [field]: { $nin: ['', null] } } },
     { $group: { _id: `$${field}`, count: { $sum: 1 } } },
     { $sort: { _id: 1 } },
     { $project: { _id: 0, value: '$_id', count: 1 } },
   ];
-  const whenBalance = (condition) => ({ $sum: { $cond: [condition, 1, 0] } });
-  const [facets] = await Item.aggregate([
+  const whenBalance = (condition: unknown) => ({ $sum: { $cond: [condition, 1, 0] } });
+  // TODO(ts): the $facet output, typed per facet
+  const [facets] = await Item.aggregate<any>([
     { $match: { costCenter: req.costCenter, ...ACTIVE } },
     {
       $facet: {
@@ -187,20 +219,21 @@ async function listFacets(req, res) {
   ]);
 
   // Who added items, by name: count is all of their items, todayCount the ones added today.
-  const users = await User.find({ _id: { $in: facets.addedBy.map((u) => u.value) } }).select('name').lean();
+  type Counted = { value: unknown; count: number };
+  const users = await User.find({ _id: { $in: facets.addedBy.map((u: Counted) => u.value) as mongoose.Types.ObjectId[] } }).select('name').lean();
   const nameOf = new Map(users.map((user) => [String(user._id), user.name]));
-  const todayCountOf = new Map(facets.addedByToday.map((u) => [String(u.value), u.count]));
+  const todayCountOf = new Map(facets.addedByToday.map((u: Counted) => [String(u.value), u.count]));
   const addedBy = facets.addedBy
-    .map(({ value, count }) => ({
+    .map(({ value, count }: Counted) => ({
       value: String(value),
       label: nameOf.get(String(value)) ?? 'Removed user',
       count,
       todayCount: todayCountOf.get(String(value)) ?? 0,
     }))
-    .sort((a, b) => a.label.localeCompare(b.label));
+    .sort((a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label));
 
   // Every category is listed, even ones no item uses yet.
-  const categoryCounts = new Map(facets.categories.map((c) => [c.value, c.count]));
+  const categoryCounts = new Map(facets.categories.map((c: Counted) => [c.value, c.count]));
   res.json({
     categories: CATEGORIES.map((value) => ({ value, count: categoryCounts.get(value) ?? 0 })),
     typeDesigns: facets.typeDesigns,
@@ -220,13 +253,13 @@ async function listFacets(req, res) {
 }
 
 // GET /api/items/categories — Category choices for Add Item.
-function listCategories(req, res) {
+export function listCategories(req: Request, res: Response) {
   res.json({ categories: CATEGORIES });
 }
 
 // The fields Add Item and Edit Item accept.
-function parseItemFields(body = {}) {
-  const fields = {
+export function parseItemFields(body: Record<string, any> = {}): ItemFields {
+  const fields: Partial<ItemFields> & Pick<ItemFields, 'category' | 'code' | 'brand' | 'typeDesign'> = {
     category: Item.normalize(body.category),
     code: Item.normalize(body.code),
     brand: Item.normalizeBrand(body.brand),
@@ -244,14 +277,18 @@ function parseItemFields(body = {}) {
     throw new HttpError(400, 'Low stock threshold must be a whole number of 0 or more');
   }
   fields.lowStockThreshold = threshold;
-  return fields;
+  return fields as ItemFields;
 }
 
 // 409 when another item in the cost center already has this code + brand + type / design.
-async function assertKeyIsFree(costCenter, key, exceptId) {
-  const filter = { costCenter, code: key.code, brand: key.brand, typeDesign: key.typeDesign };
+async function assertKeyIsFree(
+  costCenter: CostCenter | undefined,
+  key: { code: string; brand: string; typeDesign: string },
+  exceptId?: string,
+) {
+  const filter: Filter = { costCenter, code: key.code, brand: key.brand, typeDesign: key.typeDesign };
   if (exceptId) filter._id = { $ne: exceptId };
-  const other = await Item.findOne(filter).select('itemId archivedAt').lean();
+  const other = await Item.findOne(filter).select('itemId archivedAt').lean<ItemRow>();
   if (!other) return;
   if (other.archivedAt) {
     throw new HttpError(409, `${describe(key)} matches archived item ${other.itemId}. Restore it on the Items page instead.`);
@@ -262,7 +299,7 @@ async function assertKeyIsFree(costCenter, key, exceptId) {
 // POST /api/items — Add Item. A balance forwarded other than 0 is also saved as an entry marked
 // BALANCE FORWARDED (IN, or OUT when negative), like the opening row of each item in the Excel sheet.
 // It's dated balanceForwardedDate (YYYY-MM-DD), or today when that's left out.
-async function createItem(req, res) {
+export async function createItem(req: Request, res: Response) {
   const { category, code, brand, typeDesign, balanceForwarded, lowStockThreshold } = parseItemFields(req.body);
   const openingDate = req.body?.balanceForwardedDate
     ? parseDay(req.body.balanceForwardedDate, 'Balance forwarded date')
@@ -273,10 +310,10 @@ async function createItem(req, res) {
   const item = await mongoose.connection.transaction(async (session) => {
     const [itemId] = await nextItemIds(1, session);
     const [created] = await Item.create(
-      [{ costCenter, itemId, category, code, brand, typeDesign, balanceForwarded, lowStockThreshold, createdBy: req.user._id }],
+      [{ costCenter, itemId, category, code, brand, typeDesign, balanceForwarded, lowStockThreshold, createdBy: req.user!._id }],
       { session },
     );
-    const details = { category, balanceForwarded };
+    const details: Record<string, unknown> = { category, balanceForwarded };
     if (lowStockThreshold !== null) details.lowStockThreshold = lowStockThreshold;
     if (balanceForwarded !== 0) details.balanceForwardedDate = openingDate.toISOString().slice(0, 10);
     await record(req, { action: 'item.create', target: itemTarget(created), details }, session);
@@ -290,12 +327,13 @@ async function createItem(req, res) {
           ...openingEntry(balanceForwarded),
           customerName: BALANCE_FORWARDED,
           isBalanceForwarded: true,
-          createdBy: req.user._id,
+          createdBy: req.user!._id,
         },
       ],
       { session },
     );
-    return recalculateItem(created._id, session);
+    // The item was just created, so it's found.
+    return (await recalculateItem(created._id, session))!;
   });
 
   // Sent after the MongoDB transaction commits, so other PCs re-fetch the saved data.
@@ -304,7 +342,7 @@ async function createItem(req, res) {
     'item-changed',
     {
       itemId: String(item._id),
-      activity: { kind: 'item', actorName: req.user.name, itemId: item.itemId, itemCode: describe(item) },
+      activity: { kind: 'item', actorName: req.user!.name, itemId: item.itemId, itemCode: describe(item) },
       sourceClientId: sourceClientId(req),
     },
     { permission: EVERYONE, costCenter: req.costCenter },
@@ -314,8 +352,8 @@ async function createItem(req, res) {
 
 // PATCH /api/items/:id — Edit Item (admin). A new balance forwarded rewrites the item's
 // BALANCE FORWARDED entry (adds or removes it when it goes from or to 0), then re-runs the ledger.
-async function updateItem(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function updateItem(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const fields = parseItemFields(req.body);
 
   const item = await mongoose.connection.transaction(async (session) => {
@@ -324,7 +362,7 @@ async function updateItem(req, res) {
     if (current.archivedAt) throw new HttpError(409, 'This item is archived. Restore it before editing.');
     await assertKeyIsFree(req.costCenter, fields, id);
 
-    const changes = diff(current, fields, ['category', 'code', 'brand', 'typeDesign', 'balanceForwarded', 'lowStockThreshold']);
+    const changes = diff(current as unknown as Record<string, unknown>, fields as unknown as Record<string, unknown>, ['category', 'code', 'brand', 'typeDesign', 'balanceForwarded', 'lowStockThreshold']);
     const balanceChanged = current.balanceForwarded !== fields.balanceForwarded;
     current.set(fields);
     await current.save({ session });
@@ -346,13 +384,14 @@ async function updateItem(req, res) {
             ...openingEntry(fields.balanceForwarded),
             customerName: BALANCE_FORWARDED,
             isBalanceForwarded: true,
-            createdBy: req.user._id,
+            createdBy: req.user!._id,
           },
         ],
         { session },
       );
     }
-    return recalculateItem(id, session);
+    // Found above, in this transaction.
+    return (await recalculateItem(id, session))!;
   });
 
   broadcast('item-changed', { itemId: String(item._id) }, { permission: EVERYONE, costCenter: req.costCenter });
@@ -360,17 +399,17 @@ async function updateItem(req, res) {
 }
 
 // DELETE /api/items/:id — "Delete" archives the item (admin). Its ledger and item ID are kept.
-async function archiveItem(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function archiveItem(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const item = await Item.findOneAndUpdate(
     { _id: id, costCenter: req.costCenter, ...ACTIVE },
-    { archivedAt: new Date(), archivedBy: req.user._id },
+    { archivedAt: new Date(), archivedBy: req.user!._id },
     { returnDocument: 'after' },
   )
     .select(ITEM_FIELDS)
-    .lean();
+    .lean<ItemRow>();
   // Already archived: nothing to do.
-  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean());
+  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean<ItemRow>());
   if (!result) throw new HttpError(404, 'Item not found');
 
   if (item) {
@@ -381,17 +420,17 @@ async function archiveItem(req, res) {
 }
 
 // POST /api/items/:id/restore — bring an archived item back (admin).
-async function restoreItem(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function restoreItem(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const item = await Item.findOneAndUpdate(
     { _id: id, costCenter: req.costCenter, archivedAt: { $ne: null } },
     { archivedAt: null, $unset: { archivedBy: 1 } },
     { returnDocument: 'after' },
   )
     .select(ITEM_FIELDS)
-    .lean();
+    .lean<ItemRow>();
   // Not archived: nothing to do.
-  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean());
+  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean<ItemRow>());
   if (!result) throw new HttpError(404, 'Item not found');
 
   if (item) {
@@ -403,16 +442,16 @@ async function restoreItem(req, res) {
 
 // The "Correct balance" mark for an item: its balance now (every entry up to today), by the
 // signed-in admin. It's only removed by Unmark.
-async function newBalanceCheck(req, itemId, day, session) {
+async function newBalanceCheck(req: Request, itemId: mongoose.Types.ObjectId | string, day: Date, session: mongoose.ClientSession) {
   const at = new Date();
   const { balance } = await balanceOn(itemId, day, session);
-  return { on: day, balance, by: req.user._id, byName: req.user.name, at };
+  return { on: day, balance, by: req.user!._id, byName: req.user!.name, at };
 }
 
 // POST /api/items/:id/balance-check — mark the item's balance as correct (admin): it matches the
 // actual count as of now. Stays until an admin unmarks it, whatever transactions change after.
-async function markBalanceCorrect(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function markBalanceCorrect(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const item = await mongoose.connection.transaction(async (session) => {
     const current = await Item.findOne({ _id: id, costCenter: req.costCenter }).session(session);
     if (!current) throw new HttpError(404, 'Item not found');
@@ -421,7 +460,7 @@ async function markBalanceCorrect(req, res) {
     await current.save({ session });
     await record(
       req,
-      { action: 'item.balance_check', target: itemTarget(current), details: { balance: current.balanceCheck.balance } },
+      { action: 'item.balance_check', target: itemTarget(current), details: { balance: current.balanceCheck!.balance } },
       session,
     );
     return current;
@@ -432,17 +471,17 @@ async function markBalanceCorrect(req, res) {
 }
 
 // DELETE /api/items/:id/balance-check — remove the "Correct balance" mark (admin).
-async function unmarkBalanceCorrect(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function unmarkBalanceCorrect(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const item = await Item.findOneAndUpdate(
     { _id: id, costCenter: req.costCenter, balanceCheck: { $ne: null } },
     { balanceCheck: null },
     { returnDocument: 'after' },
   )
     .select(ITEM_FIELDS)
-    .lean();
+    .lean<ItemRow>();
   // Not marked: nothing to do.
-  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean());
+  const result = item ?? (await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean<ItemRow>());
   if (!result) throw new HttpError(404, 'Item not found');
 
   if (item) {
@@ -459,7 +498,7 @@ const BATCH_ACTIONS = ['archive', 'restore', 'balance_check', 'balance_uncheck']
 // Body: { action: 'archive' | 'restore' | 'balance_check' | 'balance_uncheck', ids: [...] } for picked items, or
 // { action, all: true, query: { search, stock, checked, transacted, added, addedBy, category, typeDesign, brand } } for every
 // item matching the Items page's current search and filters.
-async function batchItems(req, res) {
+export async function batchItems(req: Request, res: Response) {
   const { action, ids, all, query = {} } = req.body ?? {};
   if (!BATCH_ACTIONS.includes(action)) throw new HttpError(400, 'Unknown action');
 
@@ -468,15 +507,15 @@ async function batchItems(req, res) {
   if (!all) {
     if (!Array.isArray(ids) || !ids.length) throw new HttpError(400, 'Select at least one item');
     if (ids.length > MAX_BATCH_IDS) throw new HttpError(400, `Select at most ${MAX_BATCH_IDS} items, or use "Select all"`);
-    filter._id = { $in: ids.map((id) => parseObjectId(id, 'Item')) };
+    filter._id = { $in: ids.map((id: unknown) => parseObjectId(id, 'Item')) };
   }
 
-  let modifiedCount;
+  let modifiedCount: number;
   if (action === 'balance_check') {
     modifiedCount = await markManyCorrect(req, filter);
   } else {
-    const updates = {
-      archive: { archivedAt: new Date(), archivedBy: req.user._id },
+    const updates: Record<string, Filter> = {
+      archive: { archivedAt: new Date(), archivedBy: req.user!._id },
       restore: { archivedAt: null, $unset: { archivedBy: 1 } },
       balance_uncheck: { balanceCheck: null },
     };
@@ -495,11 +534,11 @@ async function batchItems(req, res) {
 }
 
 // Marks every item matching `filter` as correct as of today, each with its own balance on that day.
-async function markManyCorrect(req, filter) {
+async function markManyCorrect(req: Request, filter: Filter) {
   const day = today();
   return mongoose.connection.transaction(async (session) => {
     const ids = await Item.find(filter).select('_id').session(session).lean();
-    const writes = [];
+    const writes: mongoose.AnyBulkWriteOperation[] = [];
     for (const { _id } of ids) {
       writes.push({ updateOne: { filter: { _id }, update: { balanceCheck: await newBalanceCheck(req, _id, day, session) } } });
     }
@@ -511,19 +550,19 @@ async function markManyCorrect(req, filter) {
 // POST /api/items/import — body is an Excel file in the Summary Report format.
 // Adds every new item to the cost center with its ending balance as BALANCE FORWARDED. Items that already
 // exist, repeats within the file and invalid rows are skipped and reported back.
-async function importItems(req, res) {
+export async function importItems(req: Request, res: Response) {
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Choose an Excel file to import');
   const { rows, invalid, asOf } = await readSummaryReport(req.body);
 
-  const existing = await Item.find({ costCenter: req.costCenter }).select('code brand typeDesign').lean();
+  const existing = await Item.find({ costCenter: req.costCenter }).select('code brand typeDesign').lean<ItemRow[]>();
   const keys = new Set(existing.map(itemKey));
-  const toAdd = [];
-  const skippedExisting = [];
-  const skippedDuplicates = [];
-  const firstRowByKey = new Map();
+  const toAdd: ImportedRow[] = [];
+  const skippedExisting: ReturnType<typeof pick>[] = [];
+  const skippedDuplicates: (ReturnType<typeof pick> & { sameAsRow: number })[] = [];
+  const firstRowByKey = new Map<string, number>();
   for (const row of rows) {
     const key = itemKey(row);
-    if (firstRowByKey.has(key)) skippedDuplicates.push({ ...pick(row), sameAsRow: firstRowByKey.get(key) });
+    if (firstRowByKey.has(key)) skippedDuplicates.push({ ...pick(row), sameAsRow: firstRowByKey.get(key)! });
     else if (keys.has(key)) skippedExisting.push(pick(row));
     else toAdd.push(row);
     if (!firstRowByKey.has(key)) firstRowByKey.set(key, row.row);
@@ -532,12 +571,13 @@ async function importItems(req, res) {
   // Each opening entry is dated its row's DATE, or else the report's "as of" day (else today), like
   // the first row of an item's ledger.
   const date = asOf ?? today();
-  const dateOf = (row) => row.date ?? date;
+  const dateOf = (row: ImportedRow) => row.date ?? date;
   const withBalance = toAdd.filter((row) => row.balance !== 0).map(dateOf);
   const dated = withBalance.length
-    ? { from: new Date(Math.min(...withBalance)), to: new Date(Math.max(...withBalance)) }
+    ? // Math.min / Math.max read the Dates as numbers.
+      { from: new Date(Math.min(...(withBalance as unknown as number[]))), to: new Date(Math.max(...(withBalance as unknown as number[]))) }
     : null;
-  let importId = null;
+  let importId: mongoose.Types.ObjectId | null = null;
   await mongoose.connection.transaction(async (session) => {
     const itemIds = await nextItemIds(toAdd.length, session);
     const items = await Item.insertMany(
@@ -554,7 +594,7 @@ async function importItems(req, res) {
         transactionCount: row.balance !== 0 ? 1 : 0,
         lastTransactionDate: row.balance !== 0 ? dateOf(row) : undefined,
         lastTransactionType: row.balance !== 0 ? openingEntry(row.balance).type : undefined,
-        createdBy: req.user._id,
+        createdBy: req.user!._id,
       })),
       { session },
     );
@@ -570,7 +610,7 @@ async function importItems(req, res) {
           customerName: BALANCE_FORWARDED,
           isBalanceForwarded: true,
           endingBalance: item.balanceForwarded,
-          createdBy: req.user._id,
+          createdBy: req.user!._id,
         })),
       { session },
     );
@@ -583,7 +623,7 @@ async function importItems(req, res) {
             fileName: fileNameOf(req),
             asOf: date,
             items: items.map((item) => item._id),
-            createdBy: req.user._id,
+            createdBy: req.user!._id,
           },
         ],
         { session },
@@ -611,7 +651,7 @@ async function importItems(req, res) {
       'item-changed',
       {
         imported: toAdd.length,
-        activity: { kind: 'import', actorName: req.user.name, count: toAdd.length },
+        activity: { kind: 'import', actorName: req.user!.name, count: toAdd.length },
         sourceClientId: sourceClientId(req),
       },
       { permission: EVERYONE, costCenter: req.costCenter },
@@ -629,13 +669,13 @@ async function importItems(req, res) {
 }
 
 // The cost center's newest import that hasn't been undone: the only one that can be.
-function newestImport(costCenter) {
+function newestImport(costCenter: CostCenter | undefined) {
   return ItemImport.findOne({ costCenter, undoneAt: null }).sort({ createdAt: -1, _id: -1 });
 }
 
 // GET /api/items/imports/latest — the import Undo import would undo, or null.
-async function latestImport(req, res) {
-  const found = await newestImport(req.costCenter).populate('createdBy', 'name').lean();
+export async function latestImport(req: Request, res: Response) {
+  const found = await newestImport(req.costCenter).populate<{ createdBy: { name?: string } | null }>('createdBy', 'name').lean();
   res.json({
     import: found && {
       _id: found._id,
@@ -651,19 +691,20 @@ async function latestImport(req, res) {
 // POST /api/items/imports/:id/undo — permanently removes the items the newest import added, with
 // their opening balance entries. Refused when any of them has had other transactions or is on a
 // receiving report / batch out slip since: those are real stock movements. Item IDs aren't reused.
-async function undoImport(req, res) {
-  const id = parseObjectId(req.params.id, 'Import');
+export async function undoImport(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Import');
   const newest = await newestImport(req.costCenter).select('_id').lean();
   if (!newest || !newest._id.equals(id)) throw new HttpError(409, 'Only the newest import can be undone');
 
-  let undone;
+  // The import being undone, once found.
+  let undone: { items: mongoose.Types.ObjectId[]; fileName?: string | null; createdAt?: Date } | null = null;
   let removed = 0;
   await mongoose.connection.transaction(async (session) => {
-    undone = await ItemImport.findOneAndUpdate(
+    undone = (await ItemImport.findOneAndUpdate(
       { _id: id, costCenter: req.costCenter, undoneAt: null },
-      { undoneAt: new Date(), undoneBy: req.user._id },
+      { undoneAt: new Date(), undoneBy: req.user!._id },
       { returnDocument: 'after', session },
-    );
+    )) as typeof undone;
     if (!undone) throw new HttpError(409, 'This import was already undone');
 
     const itemIds = undone.items;
@@ -678,7 +719,7 @@ async function undoImport(req, res) {
         .limit(5)
         .select('itemId')
         .session(session)
-        .lean();
+        .lean<ItemRow[]>();
       const names = used.map((item) => item.itemId).join(', ');
       const more = usedIds.length > used.length ? ` and ${usedIds.length - used.length} more` : '';
       throw new HttpError(
@@ -704,33 +745,34 @@ async function undoImport(req, res) {
       'item-changed',
       {
         importUndone: removed,
-        activity: { kind: 'import_undo', actorName: req.user.name, count: removed },
+        activity: { kind: 'import_undo', actorName: req.user!.name, count: removed },
         sourceClientId: sourceClientId(req),
       },
       { permission: EVERYONE, costCenter: req.costCenter },
     );
   }
-  res.json({ removed, fileName: undone.fileName });
+  // Set inside the transaction, or it threw.
+  res.json({ removed, fileName: undone!.fileName });
 }
 
 // GET /api/items/export — every item in the cost center as an Excel file in the Summary Report layout.
-async function exportItems(req, res) {
-  const items = await Item.find({ costCenter: req.costCenter, ...ACTIVE }).sort({ itemId: 1, _id: 1 }).select(ITEM_FIELDS).lean();
+export async function exportItems(req: Request, res: Response) {
+  const items = await Item.find({ costCenter: req.costCenter, ...ACTIVE }).sort({ itemId: 1, _id: 1 }).select(ITEM_FIELDS).lean<ItemRow[]>();
   const asOf = today();
   const buffer = await buildSummaryReport(items, asOf, {
     title: 'Items Report',
-    costCenterName: costCenterLabel(req.costCenter),
-    preparedBy: req.user.name,
+    costCenterName: costCenterLabel(req.costCenter!),
+    preparedBy: req.user!.name,
   });
   await record(req, { action: 'item.export', details: { count: items.length } });
   res
-    .attachment(`EBR_Items_${costCenterFileName(req.costCenter)}_${asOf.toISOString().slice(0, 10)}.xlsx`)
+    .attachment(`EBR_Items_${costCenterFileName(req.costCenter!)}_${asOf.toISOString().slice(0, 10)}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
 
 // The Items page's sort choices as frontend utils/sorts.js names them, for the item list's title block.
-const SORT_LABELS = {
+const SORT_LABELS: Record<string, string> = {
   '': 'Item ID',
   description: 'Item description (A–Z)',
   'description-desc': 'Item description (Z–A)',
@@ -742,31 +784,31 @@ const SORT_LABELS = {
 // GET /api/items/export/list?search=&stock=&category=&brand=&sort= — the active items the Items page
 // shows (same search, filters and sort, every page) as an Excel item list: item ID, category,
 // brand name and item description. No stock, so anyone who can view items can export it.
-async function exportItemList(req, res) {
+export async function exportItemList(req: Request, res: Response) {
   const seesStock = can(req.user, 'viewItemStock');
-  const query = { ...req.query, archived: '', ...(seesStock ? {} : { stock: '', transacted: '' }) };
+  const query: Query = { ...req.query, archived: '', ...(seesStock ? {} : { stock: '', transacted: '' }) };
   const filter = itemsPageFilter(req.costCenter, query);
   const { sort, collation } = itemSort(query, { itemId: 1, _id: 1 });
-  const items = await Item.find(filter).sort(sort).collation(collation).select('itemId category brand code').lean();
+  const items = await Item.find(filter).sort(sort).collation(collation).select('itemId category brand code').lean<ItemRow[]>();
   const isFiltered =
     Boolean(String(query.search ?? '').trim()) || itemConditions(query).length > 0 || Boolean(query.checked || query.transacted);
   const buffer = await buildItemList(items, {
-    costCenterName: costCenterLabel(req.costCenter),
-    preparedBy: req.user.name,
+    costCenterName: costCenterLabel(req.costCenter!),
+    preparedBy: req.user!.name,
     isFiltered,
-    sortLabel: SORT_LABELS[query.sort ?? ''] ?? 'Item ID',
+    sortLabel: SORT_LABELS[(query.sort as string) ?? ''] ?? 'Item ID',
   });
   await record(req, { action: 'item.list_export', details: { count: items.length, filtered: isFiltered } });
   res
-    .attachment(`EBR_Item_List_${costCenterFileName(req.costCenter)}_${today().toISOString().slice(0, 10)}.xlsx`)
+    .attachment(`EBR_Item_List_${costCenterFileName(req.costCenter!)}_${today().toISOString().slice(0, 10)}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }
 
 // GET /api/items/:id/transactions?type=&from=&to= — the item's full ledger, newest
 // first ("View all"). The Transactions page passes its filters so only matching entries show.
-async function listItemTransactions(req, res) {
-  const id = parseObjectId(req.params.id, 'Item');
+export async function listItemTransactions(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id as string, 'Item');
   const match = entryMatch(req.query);
   const item = await Item.findOne({ _id: id, costCenter: req.costCenter }).select(ITEM_FIELDS).lean();
   if (!item) throw new HttpError(404, 'Item not found');
@@ -779,22 +821,23 @@ async function listItemTransactions(req, res) {
   res.json({ item, transactions });
 }
 
-function itemKey({ code, brand, typeDesign }) {
+function itemKey({ code, brand, typeDesign }: { code: string; brand: string; typeDesign: string }) {
   return `${code}\u0000${brand}\u0000${typeDesign}`;
 }
 
 // The ITEM_FIELDS of a saved item document, as the other endpoints return them.
-function pickFields(item) {
-  const plain = item.toObject ? item.toObject() : item;
+function pickFields(item: object) {
+  const doc = item as { toObject?: () => Record<string, unknown> };
+  const plain = (doc.toObject ? doc.toObject() : item) as Record<string, unknown>;
   return Object.fromEntries(['_id', ...ITEM_FIELDS.split(' ')].map((key) => [key, plain[key] ?? null]));
 }
 
-function pick({ row, code, brand, typeDesign }) {
+function pick({ row, code, brand, typeDesign }: Pick<ImportedRow, 'row' | 'code' | 'brand' | 'typeDesign'>) {
   return { row, code, brand, typeDesign };
 }
 
 // The import's file name, sent by the frontend as X-File-Name (the body is the raw file).
-function fileNameOf(req) {
+function fileNameOf(req: Request) {
   try {
     return decodeURIComponent(req.get('X-File-Name') ?? '').slice(0, 200) || undefined;
   } catch {
@@ -802,28 +845,3 @@ function fileNameOf(req) {
   }
 }
 
-module.exports = {
-  // Exported for the unit tests.
-  parseItemFields,
-  listItems,
-  searchItems,
-  findByItemId,
-  listTypes,
-  listCategories,
-  listBrands,
-  similarItems,
-  listFacets,
-  createItem,
-  updateItem,
-  archiveItem,
-  restoreItem,
-  markBalanceCorrect,
-  unmarkBalanceCorrect,
-  batchItems,
-  importItems,
-  latestImport,
-  undoImport,
-  exportItems,
-  exportItemList,
-  listItemTransactions,
-};
