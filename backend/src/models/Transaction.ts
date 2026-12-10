@@ -70,5 +70,5 @@ export = Object.assign(mongoose.model('Transaction', transactionSchema), {
   TYPES,
   ENTRY_TYPES,
   openingEntry,
-  LEDGER_ORDER: { isBalanceForwarded: -1, date: 1, _id: 1 },
+  LEDGER_ORDER: { isBalanceForwarded: -1, date: 1, _id: 1 } as const,
 });

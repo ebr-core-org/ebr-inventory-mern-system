@@ -1,5 +1,5 @@
 {
-  // The production build (npm run build): compiles server.js and src/ (.js and .ts) into dist/,
+  // The production build (npm run build): compiles server.ts and src/ into dist/,
   // which the Docker image runs with `node dist/server.js`. A type error stops the build.
   // Tests and scripts are left out: tests run from the sources, scripts with tsx.
   "extends": "./tsconfig.json",
@@ -10,5 +10,5 @@
     "rootDir": ".",
     "sourceMap": true
   },
-  "include": ["server.js", "src"]
+  "include": ["server.ts", "src"]
 }

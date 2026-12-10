@@ -2,9 +2,9 @@
   "name": "backend",
   "version": "1.0.0",
   "description": "EBR Inventory System API",
-  "main": "server.js",
+  "main": "server.ts",
   "scripts": {
-    "dev": "tsx watch server.js",
+    "dev": "tsx watch server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node --enable-source-maps dist/server.js",
     "test": "vitest run",
