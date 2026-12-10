@@ -1,21 +1,32 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import TextField from '../../components/ui/TextField'
 import { getItemBrands, getItemCategories } from '../../api/items'
 import chevronIcon from '../../assets/icons/chevron-down.svg'
 import Icon from '../../components/ui/Icon'
+import type { ItemForm, ItemFormErrors } from './itemForm'
 
 // The select option that switches the Brand name field to typing.
 const TYPE_BRAND = '__type__'
 
 // The Category, Item description, Brand and Balance forwarded fields of Add Item and
 // Edit Item. Loads its own category and brand choices. codeHint shows under Item description.
-export default function ItemFields({ form, errors, onChange, categoryRef, codeRef, balanceHint, codeHint }) {
+interface ItemFieldsProps {
+  form: ItemForm
+  errors: ItemFormErrors
+  onChange: (name: keyof ItemForm, value: string) => void
+  categoryRef?: Ref<HTMLSelectElement>
+  codeRef?: Ref<HTMLInputElement>
+  balanceHint?: ReactNode
+  codeHint?: ReactNode
+}
+
+export default function ItemFields({ form, errors, onChange, categoryRef, codeRef, balanceHint, codeHint }: ItemFieldsProps) {
   const categoryId = useId()
   const brandId = useId()
-  const [categories, setCategories] = useState([])
-  const [brands, setBrands] = useState(null) // null while loading
+  const [categories, setCategories] = useState<string[]>([])
+  const [brands, setBrands] = useState<string[] | null>(null) // null while loading
   const [isTypingBrand, setIsTypingBrand] = useState(false)
-  const brandInputRef = useRef(null)
+  const brandInputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
     getItemCategories()
@@ -32,7 +43,7 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
   // A brand that isn't in the list (typed before, or from an import) shows in the text box.
   const showBrandInput = isTypingBrand || !isListedBrand
 
-  function handleBrandSelect(value) {
+  function handleBrandSelect(value: string) {
     if (value === TYPE_BRAND) {
       setIsTypingBrand(true)
       onChange('brand', '')

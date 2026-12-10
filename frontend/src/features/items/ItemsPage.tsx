@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import ConfirmDialog from '../../components/ui/ConfirmDialog'
@@ -39,19 +39,41 @@ import { ITEM_SORTS, readSort } from '../../utils/sorts'
 import { applyParamChanges } from '../../utils/params'
 import Icon from '../../components/ui/Icon'
 import '../transactions/TransactionsPage.css'
+import type { SegmentedOption } from '../../components/ui/SegmentedControl'
+import type { Filters } from '../../utils/filters'
+import type {
+  BalanceCheck,
+  BasicItem,
+  BatchAction,
+  FullItem,
+  Id,
+  ImportResult as ImportSummary,
+  Item,
+  ItemList,
+  LatestImport,
+} from '../../api/types'
 import './ItemsPage.css'
 
 const PAGE_SIZE = 50
-const VIEW_OPTIONS = [
+const VIEW_OPTIONS: SegmentedOption<'active' | 'archived'>[] = [
   { value: 'active', label: 'Active' },
   { value: 'archived', label: 'Archived' },
 ]
 const SEARCH_DELAY_MS = 300
 // all: every item matching the current search, filters and view, on every page.
-const NO_SELECTION = { scope: null, ids: new Set(), all: false }
+interface Selection {
+  // The search + filters + view it belongs to (see selectionScope).
+  scope: string | null
+  ids: Set<Id>
+  all: boolean
+}
+const NO_SELECTION: Selection = { scope: null, ids: new Set(), all: false }
+
+// An import's result, with the file it came from.
+type ImportShown = ImportSummary & { fileName: string }
 
 // The batch actions on ticked rows. Restore is for the Archived view, the others for Active.
-const BATCH_ACTIONS = {
+const BATCH_ACTIONS: Record<BatchAction, { verb: string; tone: 'danger' | 'primary'; done: string }> = {
   archive: { verb: 'Archive', tone: 'danger', done: 'archived. Find them under Archived to restore them.' },
   restore: { verb: 'Restore', tone: 'primary', done: 'restored.' },
   balance_check: { verb: 'Mark correct balance for', tone: 'primary', done: 'marked as correct balance.' },
@@ -67,7 +89,8 @@ const BATCH_ACTIONS = {
 // (the balance matches the actual count as of a date), per item or for ticked rows.
 export default function ItemsPage() {
   const { user } = useAuth()
-  const isAdmin = user.role === 'admin'
+  // Only logged-in users reach the Items page.
+  const isAdmin = user!.role === 'admin'
   const canAddItems = can(user, 'addItems')
   const seesStock = can(user, 'viewItemStock')
   const [searchParams, setSearchParams] = useSearchParams()
@@ -85,28 +108,28 @@ export default function ItemsPage() {
   const [searchText, setSearchText] = useState(search)
   const [reloadKey, setReloadKey] = useState(0)
   // The last finished request. It's loading while that isn't the current request.
-  const [response, setResponse] = useState({
+  const [response, setResponse] = useState<{ key: string | null; data: ItemList | null; error: string }>({
     key: null,
     data: null,
     error: '',
   })
   const [error, setError] = useState('')
 
-  const fileInputRef = useRef(null)
+  const fileInputRef = useRef<HTMLInputElement>(null)
   const [isImporting, setIsImporting] = useState(false)
   const [isExporting, setIsExporting] = useState(false)
   const [isExportingList, setIsExportingList] = useState(false)
-  const [importResult, setImportResult] = useState(null)
-  const [latestImport, setLatestImport] = useState(null) // what Undo import would undo
-  const [confirmUndo, setConfirmUndo] = useState(null) // { isBusy, error }
+  const [importResult, setImportResult] = useState<ImportShown | null>(null)
+  const [latestImport, setLatestImport] = useState<LatestImport | null>(null) // what Undo import would undo
+  const [confirmUndo, setConfirmUndo] = useState<{ isBusy: boolean; error: string } | null>(null)
 
-  const [editing, setEditing] = useState(null)
+  const [editing, setEditing] = useState<Item | null>(null)
   const [isAdjusting, setIsAdjusting] = useState(false) // Adjust to Count panel (admin)
   const [isAdding, setIsAdding] = useState(false)
-  const [addedThisSession, setAddedThisSession] = useState([])
-  const [confirmArchive, setConfirmArchive] = useState(null) // { item, isBusy, error }
-  const [restoringId, setRestoringId] = useState(null)
-  const [checkingId, setCheckingId] = useState(null) // marking / unmarking "Correct balance"
+  const [addedThisSession, setAddedThisSession] = useState<FullItem[]>([])
+  const [confirmArchive, setConfirmArchive] = useState<{ item: Item; isBusy: boolean; error: string } | null>(null)
+  const [restoringId, setRestoringId] = useState<Id | null>(null)
+  const [checkingId, setCheckingId] = useState<Id | null>(null) // marking / unmarking "Correct balance"
   const [notice, setNotice] = useState('')
 
   // The selection belongs to one search + filters + view (page excluded, so it survives
@@ -118,10 +141,10 @@ export default function ItemsPage() {
   }, [searchParams])
   const [selectionState, setSelectionState] = useState(NO_SELECTION)
   const selection = selectionState.scope === selectionScope ? selectionState : NO_SELECTION
-  const [confirmBatch, setConfirmBatch] = useState(null) // { action, isBusy, error }
+  const [confirmBatch, setConfirmBatch] = useState<{ action: BatchAction; isBusy: boolean; error: string } | null>(null)
 
   const updateParams = useCallback(
-    (changes) => {
+    (changes: Record<string, string | string[] | null>) => {
       setSearchParams(
         (prev) => applyParamChanges(prev, changes),
         { replace: true },
@@ -173,7 +196,7 @@ export default function ItemsPage() {
     }
   }, [isAdmin, reloadKey])
 
-  async function handleFileChosen(event) {
+  async function handleFileChosen(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = '' // so choosing the same file again still triggers a change
     if (!file) return
@@ -192,7 +215,8 @@ export default function ItemsPage() {
   }
 
   async function handleUndoImport() {
-    const target = latestImport
+    // The Undo dialog only opens while there's an import to undo.
+    const target = latestImport!
     setConfirmUndo({ isBusy: true, error: '' })
     try {
       const { removed } = await undoImport(target._id)
@@ -205,14 +229,14 @@ export default function ItemsPage() {
     }
   }
 
-  function handleSaved(item) {
+  function handleSaved(item: Item) {
     setEditing(null)
     setNotice(`${item.itemId} · ${item.code} was saved.`)
     reload()
   }
 
   async function handleArchive() {
-    const { item } = confirmArchive
+    const { item } = confirmArchive!
     setConfirmArchive({ item, isBusy: true, error: '' })
     try {
       await archiveItem(item._id)
@@ -229,7 +253,7 @@ export default function ItemsPage() {
     }
   }
 
-  async function handleRestore(item) {
+  async function handleRestore(item: Item) {
     setRestoringId(item._id)
     setError('')
     try {
@@ -243,10 +267,10 @@ export default function ItemsPage() {
     }
   }
 
-  async function handleToggleCheck(item) {
+  async function handleToggleCheck(item: Item) {
     setCheckingId(item._id)
     setError('')
-    let updated
+    let updated: Item | undefined
     try {
       if (item.balanceCheck) {
         updated = await unmarkBalanceCorrect(item._id)
@@ -264,10 +288,10 @@ export default function ItemsPage() {
     }
   }
 
-  const setSelection = (ids, all = false) => setSelectionState({ scope: selectionScope, ids, all })
+  const setSelection = (ids: Set<Id>, all = false) => setSelectionState({ scope: selectionScope, ids, all })
   const clearSelection = () => setSelectionState(NO_SELECTION)
 
-  function toggleRow(id) {
+  function toggleRow(id: Id) {
     // In "all matching" mode, unticking a row falls back to this page's rows.
     const ids = new Set(selection.all ? items.map((item) => item._id) : selection.ids)
     if (ids.has(id)) ids.delete(id)
@@ -283,7 +307,7 @@ export default function ItemsPage() {
   }
 
   async function handleBatch() {
-    const { action } = confirmBatch
+    const { action } = confirmBatch!
     setConfirmBatch({ action, isBusy: true, error: '' })
     try {
       const { stock, checked, transacted, added, addedBy, category, brand } = filters
@@ -331,21 +355,22 @@ export default function ItemsPage() {
     }
   }
 
-  const items = data?.items ?? []
+  // Without viewItemStock the API leaves out some fields (BasicItem); those are only read when seesStock.
+  const items = (data?.items ?? []) as Item[]
   const total = data?.total ?? 0
   const totalPages = data?.totalPages ?? 1
   const first = total ? (page - 1) * PAGE_SIZE + 1 : 0
   const last = Math.min(page * PAGE_SIZE, total)
   const isFiltered = Boolean(search || countActiveFilters(filters))
 
-  const isRowSelected = (id) => selection.all || selection.ids.has(id)
+  const isRowSelected = (id: Id) => selection.all || selection.ids.has(id)
   const selectedOnPage = items.filter((item) => isRowSelected(item._id)).length
   const isPageSelected = items.length > 0 && selectedOnPage === items.length
   const selectedCount = selection.all ? total : selection.ids.size
-  const batchVerb = BATCH_ACTIONS[confirmBatch?.action]?.verb
-  const openBatch = (action) => setConfirmBatch({ action, isBusy: false, error: '' })
+  const batchVerb = confirmBatch ? BATCH_ACTIONS[confirmBatch.action].verb : undefined
+  const openBatch = (action: BatchAction) => setConfirmBatch({ action, isBusy: false, error: '' })
 
-  function applyFilters(next) {
+  function applyFilters(next: Filters) {
     updateParams({ ...next, page: null })
   }
 
@@ -809,10 +834,11 @@ export default function ItemsPage() {
 }
 
 // Low = 0 < balance <= the item's threshold. 0 and below already show as out of stock.
-const isLowStock = (item) => item.lowStockThreshold != null && item.balance > 0 && item.balance <= item.lowStockThreshold
+const isLowStock = (item: BasicItem) => item.lowStockThreshold != null && item.balance > 0 && item.balance <= item.lowStockThreshold
 
-function LowStockTag({ item }) {
-  const title = `Low stock: ${formatNumber(item.balance)} left (alert at ${formatNumber(item.lowStockThreshold)}).`
+function LowStockTag({ item }: { item: BasicItem }) {
+  // Only shown when isLowStock, so the item has a threshold.
+  const title = `Low stock: ${formatNumber(item.balance)} left (alert at ${formatNumber(item.lowStockThreshold!)}).`
   return (
     <span className="items-low-tag" title={title} aria-label={title}>
       Low
@@ -821,7 +847,7 @@ function LowStockTag({ item }) {
 }
 
 // The Balance cell's green check: an admin marked the balance as matching the actual count.
-function CorrectBalanceTag({ check }) {
+function CorrectBalanceTag({ check }: { check: BalanceCheck }) {
   const title = `Correct balance as of ${formatDate(check.on)}${check.byName ? `, checked by ${check.byName}` : ''}. Balance then: ${formatNumber(check.balance)}.`
   return (
     <span className="items-correct-tag" title={title} aria-label={title} role="img">
@@ -831,7 +857,13 @@ function CorrectBalanceTag({ check }) {
 }
 
 // What an import did: how many items were added and which rows were skipped and why.
-function ImportResult({ result, onDismiss, onUndo }) {
+interface ImportResultProps {
+  result: ImportShown
+  onDismiss: () => void
+  onUndo: (() => void) | null
+}
+
+function ImportResult({ result, onDismiss, onUndo }: ImportResultProps) {
   const { fileName, added, asOf, dated, skippedExisting, skippedDuplicates, invalid } = result
   // Rows can carry their own DATE, so the opening balances may span several days.
   const datedText =

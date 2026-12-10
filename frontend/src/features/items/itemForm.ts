@@ -1,10 +1,22 @@
-// Shared by Add Item and Edit Item (see ItemFields.jsx).
-export const EMPTY_ITEM_FORM = { category: '', code: '', brand: '', balanceForwarded: '', lowStockThreshold: '' }
+// Shared by Add Item and Edit Item (see ItemFields.tsx). Numbers are kept as the typed text.
+export interface ItemForm {
+  category: string
+  code: string
+  brand: string
+  // Edit Item only: no longer editable, but sent back unchanged.
+  typeDesign?: string
+  balanceForwarded: string
+  lowStockThreshold: string
+}
+
+export type ItemFormErrors = Partial<Record<'category' | 'code' | 'balanceForwarded' | 'lowStockThreshold', string>>
+
+export const EMPTY_ITEM_FORM: ItemForm = { category: '', code: '', brand: '', balanceForwarded: '', lowStockThreshold: '' }
 
 // Checks the form the same way the API does. Returns the errors, the parsed balance and the
 // parsed low-stock threshold (null when blank: no alert).
-export function validateItemForm(form) {
-  const errors = {}
+export function validateItemForm(form: ItemForm) {
+  const errors: ItemFormErrors = {}
   if (!form.category) errors.category = 'Select a category'
   if (!form.code.trim()) errors.code = 'Enter an item description'
   const balanceForwarded = form.balanceForwarded === '' ? 0 : Number(form.balanceForwarded)

@@ -155,8 +155,11 @@ export interface ItemFacets {
   transacted?: YesNoCounts
 }
 
-// Add Item's "Do you mean this item?" suggestions.
-export type SimilarItem = Pick<Item, '_id' | 'itemId' | 'category' | 'code' | 'brand' | 'typeDesign' | 'archivedAt'>
+// Add Item's "Do you mean this item?" suggestions. score: how close the description is (0–1).
+export type SimilarItem = Pick<Item, '_id' | 'itemId' | 'category' | 'code' | 'brand' | 'typeDesign' | 'archivedAt'> & {
+  isArchived: boolean
+  score: number
+}
 
 // The Items page search and filters, as sent to the server (see utils/filters.js).
 export type ItemFilters = Record<string, string | string[] | undefined>

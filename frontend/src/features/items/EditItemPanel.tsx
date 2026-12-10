@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Button from '../../components/ui/Button'
 import SidePanel from '../../components/ui/SidePanel'
 import TextField from '../../components/ui/TextField'
@@ -7,15 +7,29 @@ import { updateItem } from '../../api/items'
 import { formatDate, formatNumber } from '../../utils/format'
 import checkIcon from '../../assets/icons/check-circle.svg'
 import ItemFields from './ItemFields'
-import { validateItemForm } from './itemForm'
+import { validateItemForm, type ItemForm, type ItemFormErrors } from './itemForm'
+import type { BalanceCheck as BalanceCheckInfo, Item } from '../../api/types'
 import Icon from '../../components/ui/Icon'
 
 // Admin only. Changing the balance forwarded also moves the item's current balance by
 // the same amount, because the opening entry is re-run through the ledger. The "Correct balance"
 // mark is toggled right away (not on Save) through onToggleCheck.
-export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, isChecking = false }) {
-  const categoryRef = useRef(null)
-  const [form, setForm] = useState(() => ({
+interface EditItemPanelProps {
+  item: Item
+  onClose: () => void
+  onSaved: (item: Item) => void
+  onToggleCheck: () => void
+  isChecking?: boolean
+}
+
+// A save refused with 409: an item with this description already exists.
+interface ConflictError {
+  response?: { status?: number; data: { message: string } }
+}
+
+export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, isChecking = false }: EditItemPanelProps) {
+  const categoryRef = useRef<HTMLSelectElement>(null)
+  const [form, setForm] = useState<ItemForm>(() => ({
     category: item.category ?? '',
     code: item.code,
     brand: item.brand ?? '',
@@ -24,7 +38,7 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
     balanceForwarded: String(item.balanceForwarded ?? 0),
     lowStockThreshold: item.lowStockThreshold == null ? '' : String(item.lowStockThreshold),
   }))
-  const [errors, setErrors] = useState({})
+  const [errors, setErrors] = useState<ItemFormErrors>({})
   const [formError, setFormError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
@@ -32,7 +46,7 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
     categoryRef.current?.focus()
   }, [])
 
-  function setField(name, value) {
+  function setField(name: keyof ItemForm, value: string) {
     setForm((f) => ({ ...f, [name]: value }))
     setErrors((e) => ({ ...e, [name]: undefined }))
   }
@@ -43,7 +57,7 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
     ? `Current balance will change from ${formatNumber(item.balance)} to ${formatNumber(item.balance + balanceDelta)}.`
     : ''
 
-  async function handleSubmit(event) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const { errors: nextErrors, balanceForwarded, lowStockThreshold } = validateItemForm(form)
     setErrors(nextErrors)
@@ -55,7 +69,8 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
       const saved = await updateItem(item._id, { ...form, balanceForwarded, lowStockThreshold })
       onSaved(saved)
     } catch (err) {
-      if (err.response?.status === 409) setErrors({ code: err.response.data.message })
+      const { response } = err as ConflictError
+      if (response?.status === 409) setErrors({ code: response.data.message })
       else setFormError(getErrorMessage(err))
       setIsSaving(false)
     }
@@ -101,7 +116,7 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
 }
 
 // Whether an admin marked the current balance as matching the actual count, with the toggle.
-function BalanceCheck({ check, onToggle, isBusy }) {
+function BalanceCheck({ check, onToggle, isBusy }: { check: BalanceCheckInfo | null; onToggle: () => void; isBusy: boolean }) {
   return (
     <div className="edit-item-check">
       <div className="edit-item-check-text">
