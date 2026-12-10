@@ -1,6 +1,6 @@
-const mongoose = require('mongoose');
-const { mongoUri, mongoDbName } = require('./env');
-const logger = require('./logger');
+import mongoose from 'mongoose';
+import { mongoUri, mongoDbName } from './env';
+import logger from './logger';
 
 async function connectDB() {
   mongoose.connection.on('connected', () => logger.info('MongoDB connected'));
@@ -11,4 +11,4 @@ async function connectDB() {
   await mongoose.connect(mongoUri, { dbName: mongoDbName, serverSelectionTimeoutMS: 5000 });
 }
 
-module.exports = connectDB;
+export = connectDB;

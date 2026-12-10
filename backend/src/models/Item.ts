@@ -149,7 +149,10 @@ itemSchema.statics.normalizeBrand = normalizeBrand;
 // Not archived. Also matches items saved before archiving existed (no archivedAt field).
 const ACTIVE = { archivedAt: null };
 
+// normalize and normalizeBrand are also schema statics (above); listed here so TypeScript knows them.
 export = Object.assign(mongoose.model('Item', itemSchema), {
+  normalize,
+  normalizeBrand,
   DEFAULT_TYPES,
   DEFAULT_BRANDS,
   BRAND_ALIASES,

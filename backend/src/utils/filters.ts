@@ -1,42 +1,48 @@
-const mongoose = require('mongoose');
-const Item = require('../models/Item');
-const HttpError = require('./httpError');
-const { parseDay, parseObjectId } = require('./parse');
-const { TYPES } = require('../models/Transaction');
+import mongoose from 'mongoose';
+import Item from '../models/Item';
+import HttpError from './httpError';
+import { parseDay, parseObjectId } from './parse';
+import Transaction from '../models/Transaction';
+
+const { TYPES } = Transaction;
+
+// A request's query string (req.query): values are text, repeated keys are lists.
+type Query = Record<string, unknown>;
+type SortOrder = Record<string, 1 | -1>;
 
 // Stock status → Item filter. Negative balances are allowed (see balance.service.js).
-const STOCK_FILTERS = {
+const STOCK_FILTERS: Record<string, Record<string, unknown>> = {
   in: { balance: { $gt: 0 } },
   out: { balance: 0 },
   negative: { balance: { $lt: 0 } },
 };
 
 // Midnight at the start of today, server time (the desktop app's server runs on the user's computer).
-function startOfToday() {
+export function startOfToday(): Date {
   const now = new Date();
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 }
 
 // Date added → Item filter, built when used so "today" is always the current day.
-const ADDED_FILTERS = {
+const ADDED_FILTERS: Record<string, () => Record<string, unknown>> = {
   today: () => ({ createdAt: { $gte: startOfToday() } }),
 };
 
 // The Brand filter's "No brand" choice (?brand=__NONE__): items with an empty brand.
-// Keep in step with frontend utils/filters.js.
-const NO_BRAND = '__NONE__';
+// Keep in step with frontend utils/filters.ts.
+export const NO_BRAND = '__NONE__';
 
 // A query value that may be repeated (?brand=A&brand=B) → normalized, de-duplicated list.
-function listParam(value) {
-  return [...new Set([].concat(value ?? []).map(Item.normalize).filter(Boolean))];
+function listParam(value: unknown): string[] {
+  return [...new Set(([] as unknown[]).concat(value ?? []).map(Item.normalize).filter(Boolean))];
 }
 
 // Item-level filters shared by the Transactions and Items pages:
 // ?stock=in|out|negative&added=today&addedBy=…&category=…&typeDesign=…&brand=… (the last four repeatable).
 // addedBy: the _id of the user who added the item.
 // Returns a list of Item conditions to combine with $and.
-function itemConditions(query) {
-  const conditions = [];
+export function itemConditions(query: Query): Record<string, unknown>[] {
+  const conditions: Record<string, unknown>[] = [];
   const stock = String(query.stock ?? '').toLowerCase();
   if (stock) {
     if (!STOCK_FILTERS[stock]) throw new HttpError(400, 'Stock status must be in, out or negative');
@@ -47,7 +53,7 @@ function itemConditions(query) {
     if (!ADDED_FILTERS[added]) throw new HttpError(400, 'Date added must be today');
     conditions.push(ADDED_FILTERS[added]());
   }
-  const addedBy = [...new Set([].concat(query.addedBy ?? []).map(String).filter(Boolean))];
+  const addedBy = [...new Set(([] as unknown[]).concat(query.addedBy ?? []).map(String).filter(Boolean))];
   if (addedBy.length) {
     // Cast here: the conditions are also used in aggregations, which don't cast.
     const ids = addedBy.map((id) => new mongoose.Types.ObjectId(parseObjectId(id, 'Added by user')));
@@ -68,8 +74,8 @@ function itemConditions(query) {
 
 // Entry-level filters for the Transactions page: ?type=IN|OUT|RESERVE|ADJUST&from=YYYY-MM-DD&to=YYYY-MM-DD.
 // Returns a Transaction match, or null when none are set.
-function entryMatch(query) {
-  const match = {};
+export function entryMatch(query: Query) {
+  const match: { type?: string; date?: { $gte?: Date; $lte?: Date } } = {};
   const type = String(query.type ?? '').toUpperCase();
   if (type) {
     if (!TYPES.includes(type)) throw new HttpError(400, 'Transaction type must be IN, OUT, RESERVE or ADJUST');
@@ -86,11 +92,11 @@ function entryMatch(query) {
   return Object.keys(match).length ? match : null;
 }
 
-const andFilter = (conditions) => (conditions.length ? { $and: conditions } : {});
+export const andFilter = (conditions: unknown[]) => (conditions.length ? { $and: conditions } : {});
 
 // Item orders shared by the Transactions and Items pages (?sort=): alphabetical or by date added. Each ends on _id
-// so pages don't overlap. Keep in step with frontend utils/sorts.js.
-const SORTS = {
+// so pages don't overlap. Keep in step with frontend utils/sorts.ts.
+export const SORTS: Record<string, SortOrder> = {
   description: { code: 1, brand: 1, typeDesign: 1, _id: 1 },
   'description-desc': { code: -1, brand: -1, typeDesign: -1, _id: -1 },
   brand: { brand: 1, code: 1, typeDesign: 1, _id: 1 },
@@ -104,11 +110,10 @@ const NATURAL_ORDER = { locale: 'en', numericOrdering: true };
 
 // ?sort= → { sort, collation } for Item.find(). An empty sort is the page's own default order.
 // The default collation (simple binary order) is passed for it, so callers can always chain both.
-function itemSort(query, defaultSort) {
+export function itemSort(query: Query, defaultSort: SortOrder) {
   const value = String(query.sort ?? '');
   if (!value) return { sort: defaultSort, collation: { locale: 'simple' } };
   if (!SORTS[value]) throw new HttpError(400, 'Sort must be description, description-desc, brand, added-desc or added');
   return { sort: SORTS[value], collation: NATURAL_ORDER };
 }
 
-module.exports = { NO_BRAND, SORTS, itemConditions, entryMatch, andFilter, itemSort, startOfToday };
