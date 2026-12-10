@@ -3,7 +3,7 @@ import { saveDownload } from './download'
 import type { DailyReport, Id, Period, ReconcileReport, RequestOptions, TransactionReport } from './types'
 
 // Daily Report: every item's ending balance at the end of `to` ("YYYY-MM-DD"), and for a range
-// (from < to) its beginning balance when `from` starts. sort: a DAILY_REPORT_SORTS value ('' = item ID).
+// (from < to) its beginning balance when `from` starts. sort: a DAILY_REPORT_SORTS value ('' = category).
 export async function getDailyReport(
   { from, to, sort }: Period & { sort?: string },
   { signal }: RequestOptions = {},
