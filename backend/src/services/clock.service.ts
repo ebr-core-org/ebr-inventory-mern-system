@@ -1,18 +1,25 @@
-const mongoose = require('mongoose');
-const logger = require('../config/logger');
+import mongoose from 'mongoose';
+import logger from '../config/logger';
 
 // Every date the app saves comes from this computer's clock. This checks that clock against the
 // database server's clock (MongoDB's `hello` reply carries its localTime), so a wrong clock is
 // reported instead of silently putting wrong dates on new entries. It only warns, never blocks.
-const MAX_DRIFT_MS = 2 * 60 * 1000;
+export const MAX_DRIFT_MS = 2 * 60 * 1000;
 const RECHECK_MS = 10 * 60 * 1000;
 
-let last = { ok: null, driftMs: null, checkedAt: null };
+interface ClockCheck {
+  ok: boolean | null;
+  driftMs: number | null;
+  checkedAt: Date | null;
+}
+
+let last: ClockCheck = { ok: null, driftMs: null, checkedAt: null };
 
 async function checkClock() {
   try {
     const sentAt = Date.now();
-    const { localTime } = await mongoose.connection.db.admin().command({ hello: 1 });
+    // Without a connection this throws, and the catch below reports it.
+    const { localTime } = await mongoose.connection.db!.admin().command({ hello: 1 });
     const receivedAt = Date.now();
     // Assume the reply was stamped halfway through the round trip.
     const driftMs = Math.round((sentAt + receivedAt) / 2 - new Date(localTime).getTime());
@@ -31,13 +38,12 @@ async function checkClock() {
   return last;
 }
 
-function startClockCheck() {
+export function startClockCheck() {
   checkClock();
   setInterval(checkClock, RECHECK_MS).unref();
 }
 
-function clockStatus() {
+export function clockStatus() {
   return { ...last, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone };
 }
 
-module.exports = { MAX_DRIFT_MS, startClockCheck, clockStatus };
