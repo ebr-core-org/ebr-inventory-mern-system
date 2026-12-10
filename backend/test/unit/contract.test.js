@@ -17,12 +17,12 @@ const backend = {
 };
 const frontendFile = (path) => import(new URL(`../../../frontend/src/${path}`, import.meta.url).href);
 const frontend = {
-  permissions: await frontendFile('utils/permissions.js'),
-  costCenters: await frontendFile('utils/costCenters.js'),
-  itemId: await frontendFile('utils/itemId.js'),
-  filters: await frontendFile('utils/filters.js'),
-  sorts: await frontendFile('utils/sorts.js'),
-  limits: await frontendFile('utils/limits.js'),
+  permissions: await frontendFile('utils/permissions.ts'),
+  costCenters: await frontendFile('utils/costCenters.ts'),
+  itemId: await frontendFile('utils/itemId.ts'),
+  filters: await frontendFile('utils/filters.ts'),
+  sorts: await frontendFile('utils/sorts.ts'),
+  limits: await frontendFile('utils/limits.ts'),
 };
 
 // Sample accounts covering admins, ticked permissions, role defaults and older accounts.

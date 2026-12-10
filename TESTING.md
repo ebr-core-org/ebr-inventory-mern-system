@@ -94,10 +94,21 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
 
 ## Before you push
 
-- The **pre-push hook** runs the backend unit tests and the frontend tests, which takes a few seconds. If they fail, the push stops. `git push --no-verify` skips the hook in an emergency; CI still runs everything.
+- The **pre-push hook** runs the type check (`npm run typecheck`) in both packages, the backend unit tests and the frontend tests, which takes a few seconds. If they fail, the push stops. `git push --no-verify` skips the hook in an emergency; CI still runs everything.
 - **CI** (GitHub Actions, `.github/workflows/test.yml`) runs on every PR and push to `staging` or `main`:
-  - backend: all tests with coverage
-  - frontend: lint, tests, build
+  - backend: type check, all tests with coverage
+  - frontend: lint, type check, tests, build
+
+## TypeScript
+
+The code is moving from JavaScript to TypeScript **one file at a time**. `.js`/`.jsx` and `.ts`/`.tsx` files live side by side (`allowJs` in each `tsconfig.json`).
+
+- Only `.ts`/`.tsx` files are type-checked, in strict mode. `.js` files are left alone (`checkJs: false`).
+- `npm run typecheck` (in `backend/` or `frontend/`) runs `tsc`, which only checks and never writes files. Vite still builds the frontend.
+- A conversion PR renames files and adds types, with **no logic changes**. Refactors go in their own PR.
+- If a type is unclear, use `any` with a `// TODO(ts)` comment rather than changing runtime code to please the compiler.
+- `frontend/src/api/types.ts` describes what the API sends back (from the backend's models and controllers). When a backend response changes, update it in the same PR.
+- Backend: production runs compiled JavaScript. `npm run build` (`tsconfig.build.json`) compiles `server.js` and `src/` into `backend/dist/`, the Dockerfile runs `node backend/dist/server.js`, and a type error stops the build. Locally, `npm run dev` and the scripts in `backend/scripts/` run the sources with `tsx`, so `.ts` files work without building. Tests run the sources too.
 
 ## Branches and releases
 
