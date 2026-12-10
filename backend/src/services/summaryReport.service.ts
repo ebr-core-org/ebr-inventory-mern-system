@@ -1,8 +1,80 @@
-const ExcelJS = require('exceljs');
-const Item = require('../models/Item');
-const { CATEGORIES } = require('../models/Item');
-const HttpError = require('../utils/httpError');
-const { today } = require('../utils/parse');
+import ExcelJS from 'exceljs';
+import Item from '../models/Item';
+import HttpError from '../utils/httpError';
+import { today } from '../utils/parse';
+
+const { CATEGORIES } = Item;
+
+// A row read from an imported file. date: that row's ending-balance day, or null.
+export interface ImportedRow {
+  row: number;
+  code: string;
+  brand: string;
+  typeDesign: string;
+  category: string;
+  balance: number;
+  date: Date | null;
+}
+
+// A row that can't be imported, and why.
+export interface InvalidRow {
+  row: number;
+  code: string;
+  brand: string;
+  typeDesign: string;
+  reason: string;
+}
+
+// One column of a report table. header: its title; the rest is ExcelJS's column (key, width, style).
+interface ReportColumn extends Partial<ExcelJS.Column> {
+  header: string;
+  key: string;
+}
+
+// The title block above a report table (see addReportTable).
+interface ReportHeader {
+  title?: string;
+  subtitle: string;
+  costCenterName?: string;
+  dateLabel: string;
+  dateText: string;
+  generatedAt: Date;
+  preparedBy?: string;
+}
+
+// Who the report is for; the controllers pass these to every report.
+interface ReportFor {
+  costCenterName?: string;
+  preparedBy?: string;
+}
+
+// An item row of the Summary Report / Daily Report and of the Transaction Report and Item List.
+interface ReportItem {
+  _id?: unknown;
+  itemId?: string | null;
+  category?: string | null;
+  code: string;
+  brand?: string | null;
+  typeDesign?: string | null;
+  balance?: number;
+  beginningBalance?: number;
+  lastTransactionDate?: Date | null;
+  [field: string]: unknown;
+}
+
+// A ledger entry in the Reconcile and Stockcard sheets.
+interface ReportEntry {
+  date: Date;
+  type: string;
+  quantity: number;
+  countedQuantity?: number | null;
+  adjustment?: number | null;
+  isBalanceForwarded?: boolean;
+  customerName?: string;
+  notes?: string;
+  endingBalance: number;
+  createdBy?: { name?: string } | null;
+}
 
 const SHEET_NAME = 'Summary Report';
 // How far down the importer looks for the column headers.
@@ -10,7 +82,7 @@ const HEADER_SEARCH_ROWS = 20;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
 
 // TYPE / DESIGN → category, for files that have no CATEGORY column.
-const CATEGORY_BY_TYPE = {
+const CATEGORY_BY_TYPE: Record<string, string> = {
   TIRE: 'TIRES',
   TUBE: 'TUBES',
   FLAP: 'FLAPS',
@@ -25,35 +97,36 @@ const CATEGORY_BY_TYPE = {
 
 // BOSCH rows are mostly parts (filters, brake pads, spark plugs, wipers) plus some batteries ("... BATT BOSCH").
 // Anything that isn't a current category falls back to OTHERS, so a renamed category can't break an import.
-function categoryFor(code, typeDesign) {
-  const category =
+export function categoryFor(code: string, typeDesign: string): string {
+  const category: string | undefined =
     typeDesign === 'BOSCH' ? (/\bBATT/.test(code) ? 'BATTERIES' : 'PARTS & ACCESSORIES') : CATEGORY_BY_TYPE[typeDesign];
-  return CATEGORIES.includes(category) ? category : 'OTHERS';
+  return CATEGORIES.includes(category as string) ? (category as string) : 'OTHERS';
 }
 
 // The value Excel shows, whatever the cell holds (formula, rich text, hyperlink, ...).
-function cellValue(cell) {
-  const value = cell.value;
+export function cellValue(cell: Pick<ExcelJS.Cell, 'value'>): unknown {
+  const value = cell.value as unknown;
   if (value && typeof value === 'object' && !(value instanceof Date)) {
     if ('result' in value) return value.result ?? null;
-    if ('richText' in value) return value.richText.map((part) => part.text).join('');
+    if ('richText' in value) return (value.richText as { text: string }[]).map((part) => part.text).join('');
     if ('text' in value) return value.text;
     if ('error' in value) return null;
   }
   return value ?? null;
 }
 
-const cellText = (cell) => {
+const cellText = (cell: ExcelJS.Cell) => {
   const value = cellValue(cell);
   return value instanceof Date ? '' : String(value ?? '');
 };
 
 // "October 26, 2026" → Date at UTC midnight, or null (also for a day that doesn't exist, such as
 // February 30).
-function parseLongDate(text) {
+export function parseLongDate(text: string): Date | null {
   const match = /([a-z]+)\s+(\d{1,2}),?\s+(\d{4})/i.exec(text);
   const month = match ? MONTHS.indexOf(match[1].toLowerCase()) : -1;
-  return month < 0 ? null : utcDay(+match[3], month, +match[2]);
+  // month is only 0 or more when match is set.
+  return month < 0 ? null : utcDay(+match![3], month, +match![2]);
 }
 
 // Headers of the per-row date of the ending balance. Matched exactly, so an export's
@@ -63,7 +136,7 @@ const DATE_HEADERS = ['DATE', 'BALANCE DATE', 'AS OF'];
 const EXCEL_EPOCH = Date.UTC(1899, 11, 30);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const utcDay = (year, month, day) => {
+const utcDay = (year: number, month: number, day: number) => {
   const date = new Date(Date.UTC(year, month, day));
   return date.getUTCFullYear() === year && date.getUTCMonth() === month && date.getUTCDate() === day ? date : null;
 };
@@ -71,7 +144,7 @@ const utcDay = (year, month, day) => {
 // A DATE cell → that calendar day at UTC midnight, or null when it isn't a date. Accepts real Excel
 // dates (ExcelJS reads them as UTC), Excel serial numbers, and text: MM/DD/YYYY, YYYY-MM-DD or
 // "October 26, 2026".
-function parseRowDate(value) {
+export function parseRowDate(value: unknown): Date | null {
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : utcDay(value.getUTCFullYear(), value.getUTCMonth(), value.getUTCDate());
   }
@@ -94,10 +167,12 @@ function parseRowDate(value) {
 // from the Items page can be imported again.
 // Returns the valid rows (each with `date`, or null when it has none), the rows that can't be
 // imported, and the "as of" date.
-async function readSummaryReport(buffer) {
+export async function readSummaryReport(
+  buffer: ArrayBuffer | Buffer,
+): Promise<{ rows: ImportedRow[]; invalid: InvalidRow[]; asOf: Date | null }> {
   const workbook = new ExcelJS.Workbook();
   try {
-    await workbook.xlsx.load(buffer);
+    await workbook.xlsx.load(buffer as ArrayBuffer);
   } catch {
     throw new HttpError(400, 'This file could not be read. Choose an Excel file (.xlsx or .xlsm).');
   }
@@ -109,7 +184,7 @@ async function readSummaryReport(buffer) {
 
   // Exports start with a title block (report name, dates, prepared by), so the column headers
   // are on the first row that has ITEM DESCRIPTION (or ITEM CODE), not always row 1.
-  const isCodeHeader = (cell) => ['ITEM DESCRIPTION', 'ITEM CODE'].includes(Item.normalize(cellText(cell)));
+  const isCodeHeader = (cell: ExcelJS.Cell) => ['ITEM DESCRIPTION', 'ITEM CODE'].includes(Item.normalize(cellText(cell)));
   let headerRow = 1;
   for (let r = 1; r <= Math.min(sheet.rowCount, HEADER_SEARCH_ROWS); r++) {
     let found = false;
@@ -122,7 +197,16 @@ async function readSummaryReport(buffer) {
     }
   }
 
-  const columns = {};
+  // Column numbers, by what they hold. asOf: the date in the ENDING BALANCE header.
+  const columns: {
+    code?: number;
+    brand?: number;
+    typeDesign?: number;
+    category?: number;
+    date?: number;
+    balance?: number;
+    asOf?: Date | null;
+  } = {};
   sheet.getRow(headerRow).eachCell((cell, col) => {
     const header = Item.normalize(cellText(cell));
     if (header === 'ITEM DESCRIPTION' || header === 'ITEM CODE') columns.code = col;
@@ -139,7 +223,7 @@ async function readSummaryReport(buffer) {
     ['code', 'ITEM DESCRIPTION'],
     ['brand', 'BRAND NAME'],
     ['balance', 'ENDING BALANCE'],
-  ].filter(([key]) => !columns[key]);
+  ].filter(([key]) => !columns[key as 'code' | 'brand' | 'balance']);
   if (missing.length) {
     throw new HttpError(
       400,
@@ -147,15 +231,16 @@ async function readSummaryReport(buffer) {
     );
   }
 
-  const rows = [];
-  const invalid = [];
+  const rows: ImportedRow[] = [];
+  const invalid: InvalidRow[] = [];
   const latestDay = today();
   for (let r = headerRow + 1; r <= sheet.rowCount; r++) {
     const row = sheet.getRow(r);
-    const code = Item.normalize(cellText(row.getCell(columns.code)));
-    const brand = Item.normalizeBrand(cellText(row.getCell(columns.brand)));
+    // code, brand and balance are set: missing ones were refused above.
+    const code = Item.normalize(cellText(row.getCell(columns.code!)));
+    const brand = Item.normalizeBrand(cellText(row.getCell(columns.brand!)));
     const typeDesign = columns.typeDesign ? Item.normalize(cellText(row.getCell(columns.typeDesign))) : '';
-    const rawBalance = cellValue(row.getCell(columns.balance));
+    const rawBalance = cellValue(row.getCell(columns.balance!));
     const rawDate = columns.date ? cellValue(row.getCell(columns.date)) : null;
     const hasDate = rawDate != null && String(rawDate).trim() !== '';
     if (!code && !brand && !typeDesign && rawBalance == null && !hasDate) continue; // empty row
@@ -184,22 +269,22 @@ async function readSummaryReport(buffer) {
     }
 
     const givenCategory = columns.category && Item.normalize(cellText(row.getCell(columns.category)));
-    const category = CATEGORIES.includes(givenCategory) ? givenCategory : categoryFor(code, typeDesign);
+    const category = CATEGORIES.includes(givenCategory as string) ? (givenCategory as string) : categoryFor(code, typeDesign);
     rows.push({ ...entry, category, balance, date });
   }
 
   return { rows, invalid, asOf: columns.asOf ?? null };
 }
 
-const longDate = (date) =>
+const longDate = (date: Date) =>
   date.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
 // "11/06/2026, 3:45 PM" in the server's time zone, like the Generated line on the report pages.
-const dateTime = (date) =>
+const dateTime = (date: Date) =>
   date.toLocaleString('en-US', { month: '2-digit', day: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' });
 
 // The period as the report pages show it: one day, or "<from> – <to>".
-const periodText = (from, to) => (from.getTime() === to.getTime() ? longDate(to) : `${longDate(from)} – ${longDate(to)}`);
+const periodText = (from: Date, to: Date) => (from.getTime() === to.getTime() ? longDate(to) : `${longDate(from)} – ${longDate(to)}`);
 
 const MUTED = { argb: 'FF6B7280' };
 
@@ -213,11 +298,11 @@ const MUTED = { argb: 'FF6B7280' };
 //   Prepared by            <value>
 //
 // then the column headers. `header.columns` are the table's columns; returns the header row.
-function addReportTable(sheet, columns, header) {
+function addReportTable(sheet: ExcelJS.Worksheet, columns: ReportColumn[], header: ReportHeader) {
   const { title, subtitle, costCenterName, dateLabel, dateText, generatedAt, preparedBy } = header;
   sheet.columns = columns.map(({ header: _label, ...column }) => column);
   const lastCol = columns.length;
-  const fullWidth = (row) => sheet.mergeCells(row.number, 1, row.number, lastCol);
+  const fullWidth = (row: ExcelJS.Row) => sheet.mergeCells(row.number, 1, row.number, lastCol);
 
   const eyebrow = sheet.addRow([`EBR Inventory System · ${costCenterName}`]);
   eyebrow.font = { size: 10, color: MUTED };
@@ -259,7 +344,17 @@ function addReportTable(sheet, columns, header) {
 // With beginningOf (a Daily Report for a range), each item's beginningBalance and the net change
 // come before the ending balance; the importer ignores those columns and the title block.
 // sortLabel, when given, names the rows' order in the subtitle (e.g. "Brand name (A–Z)").
-async function buildSummaryReport(items, asOf, { beginningOf = null, title, costCenterName, preparedBy, sortLabel } = {}) {
+export async function buildSummaryReport(
+  items: ReportItem[],
+  asOf: Date,
+  {
+    beginningOf = null,
+    title,
+    costCenterName,
+    preparedBy,
+    sortLabel,
+  }: ReportFor & { beginningOf?: Date | null; title?: string; sortLabel?: string } = {},
+) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(SHEET_NAME);
   const isRange = beginningOf && beginningOf.getTime() !== asOf.getTime();
@@ -282,12 +377,13 @@ async function buildSummaryReport(items, asOf, { beginningOf = null, title, cost
     ],
     {
       title,
-      subtitle: [isRange ? `For ${periodText(beginningOf, asOf)}` : `As of ${longDate(asOf)}`, sortLabel && `sorted by ${sortLabel}`]
+      // isRange: beginningOf is set.
+      subtitle: [isRange ? `For ${periodText(beginningOf!, asOf)}` : `As of ${longDate(asOf)}`, sortLabel && `sorted by ${sortLabel}`]
         .filter(Boolean)
         .join(' · '),
       costCenterName,
       dateLabel: isRange ? 'Period' : 'Report date',
-      dateText: isRange ? periodText(beginningOf, asOf) : longDate(asOf),
+      dateText: isRange ? periodText(beginningOf!, asOf) : longDate(asOf),
       generatedAt: new Date(),
       preparedBy,
     },
@@ -295,7 +391,7 @@ async function buildSummaryReport(items, asOf, { beginningOf = null, title, cost
   sheet.addRows(
     items.map((item) => ({
       ...item,
-      ...(beginningOf && { netChange: item.balance - (item.beginningBalance ?? 0) }),
+      ...(beginningOf && { netChange: item.balance! - (item.beginningBalance ?? 0) }),
       // ExcelJS writes Dates in UTC, which is how calendar days are stored.
       lastTransactionDate: item.lastTransactionDate ?? null,
     })),
@@ -305,7 +401,13 @@ async function buildSummaryReport(items, asOf, { beginningOf = null, title, cost
 
 // Builds the Transaction Report .xlsx: each item's IN and OUT for the period, its ending
 // balance at the end of `to`, and a TOTAL row, under the report's title block.
-async function buildTransactionReport(rows, totals, from, to, { costCenterName, preparedBy } = {}) {
+export async function buildTransactionReport(
+  rows: ReportItem[],
+  totals: { in: number; out: number; adjust: number },
+  from: Date,
+  to: Date,
+  { costCenterName, preparedBy }: ReportFor = {},
+) {
   const period = from.getTime() === to.getTime() ? longDate(to) : `${longDate(from)} TO ${longDate(to)}`;
   const isSingleDay = from.getTime() === to.getTime();
   const workbook = new ExcelJS.Workbook();
@@ -341,7 +443,10 @@ async function buildTransactionReport(rows, totals, from, to, { costCenterName, 
 
 // Builds the Item List .xlsx: each item's ID, category, brand and description (no stock), in the
 // order given, under the report's title block. sortLabel names that order (e.g. "Brand name (A–Z)").
-async function buildItemList(items, { costCenterName, preparedBy, isFiltered = false, sortLabel = 'Item ID' } = {}) {
+export async function buildItemList(
+  items: ReportItem[],
+  { costCenterName, preparedBy, isFiltered = false, sortLabel = 'Item ID' }: ReportFor & { isFiltered?: boolean; sortLabel?: string } = {},
+) {
   const asOf = new Date();
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Item List');
@@ -368,7 +473,7 @@ async function buildItemList(items, { costCenterName, preparedBy, isFiltered = f
 }
 
 // A ledger entry's TYPE cell in the Reconcile and Stockcard sheets.
-function entryTypeText(t) {
+function entryTypeText(t: ReportEntry) {
   if (t.isBalanceForwarded) return `BALANCE FORWARDED (${t.type})`;
   if (t.type === 'ADJUST') return `PHYSICAL COUNT (${t.countedQuantity ?? 0})`;
   return t.type;
@@ -376,13 +481,17 @@ function entryTypeText(t) {
 
 // The number under the entry's type column: its quantity, or for a physical count the signed
 // change it made to the balance.
-const entryAmount = (t) => (t.type === 'ADJUST' ? (t.adjustment ?? 0) : t.quantity);
+const entryAmount = (t: ReportEntry) => (t.type === 'ADJUST' ? (t.adjustment ?? 0) : t.quantity);
 
 // Builds the Reconcile .xlsx: one item's transactions in ledger order (oldest first), each with its
 // quantity under IN, OUT or RESERVE (a physical count's change under ADJ) and the running balance
 // after it, plus a TOTAL row.
 // from / to: the period the entries were limited to (either may be null: no limit on that side).
-async function buildReconcileReport(item, transactions, { from = null, to = null, costCenterName, preparedBy } = {}) {
+export async function buildReconcileReport(
+  item: ReportItem,
+  transactions: ReportEntry[],
+  { from = null, to = null, costCenterName, preparedBy }: ReportFor & { from?: Date | null; to?: Date | null } = {},
+) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Reconcile');
   let period = 'All transactions';
@@ -416,7 +525,7 @@ async function buildReconcileReport(item, transactions, { from = null, to = null
     },
   );
 
-  const totals = { in: 0, out: 0, reserve: 0, adjust: 0 };
+  const totals: Record<string, number> = { in: 0, out: 0, reserve: 0, adjust: 0 };
   for (const t of transactions) {
     const key = t.type.toLowerCase();
     const amount = entryAmount(t);
@@ -448,7 +557,14 @@ async function buildReconcileReport(item, transactions, { from = null, to = null
 // A physical count has no quantity column: its row shows the count and the balance after it.
 // transactionsByItem: item _id (string) → its entries in the period, oldest first.
 // beginningByItem: item _id (string) → balance at the end of the day before `from` (missing: 0).
-async function buildStockcard(items, transactionsByItem, beginningByItem, from, to, { costCenterName, preparedBy } = {}) {
+export async function buildStockcard(
+  items: ReportItem[],
+  transactionsByItem: Map<string, ReportEntry[]>,
+  beginningByItem: Map<string, number>,
+  from: Date,
+  to: Date,
+  { costCenterName, preparedBy }: ReportFor = {},
+) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Stockcard');
   const isSingleDay = from.getTime() === to.getTime();
@@ -472,7 +588,7 @@ async function buildStockcard(items, transactionsByItem, beginningByItem, from, 
     preparedBy,
   });
   const lastCol = columns.length;
-  const ITEM_FILL = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
+  const ITEM_FILL: ExcelJS.Fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE5E7EB' } };
 
   for (const item of items) {
     const key = String(item._id);
@@ -489,7 +605,7 @@ async function buildStockcard(items, transactionsByItem, beginningByItem, from, 
     const beginningRow = sheet.addRow({ date: from, type: 'BEGINNING BALANCE', balance: beginning });
     beginningRow.font = { italic: true, color: MUTED };
 
-    const totals = { in: 0, out: 0, reserve: 0 };
+    const totals: Record<string, number> = { in: 0, out: 0, reserve: 0 };
     let balance = beginning;
     for (const t of entries) {
       const typeKey = t.type.toLowerCase();
@@ -516,16 +632,3 @@ async function buildStockcard(items, transactionsByItem, beginningByItem, from, 
   return workbook.xlsx.writeBuffer();
 }
 
-module.exports = {
-  readSummaryReport,
-  buildSummaryReport,
-  buildTransactionReport,
-  buildItemList,
-  buildReconcileReport,
-  buildStockcard,
-  // Exported for the unit tests.
-  parseRowDate,
-  parseLongDate,
-  categoryFor,
-  cellValue,
-};
