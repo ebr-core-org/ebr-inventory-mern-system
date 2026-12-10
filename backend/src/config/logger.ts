@@ -1,5 +1,5 @@
-const pino = require('pino');
-const { nodeEnv, logLevel } = require('./env');
+import pino from 'pino';
+import { nodeEnv, logLevel } from './env';
 
 // The app's logger. Development prints readable coloured lines (pino-pretty); production
 // prints one JSON object per line. Business history ("who did what") is the AuditLog
@@ -21,4 +21,4 @@ const logger = pino({
   }),
 });
 
-module.exports = logger;
+export = logger;
