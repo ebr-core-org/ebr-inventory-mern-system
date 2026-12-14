@@ -10,39 +10,51 @@
 // Only slips in --cost-center saved by --worker are touched: other cost centers, other users, and
 // the worker's own OUT entries / Batch Out slips are never selected.
 //
-//   node scripts/convert-brr-to-batch-out.js --cost-center=carlota --worker=<user ID> --by=<admin user ID> \
+//   npx tsx scripts/convert-brr-to-batch-out.ts --cost-center=carlota --worker=<user ID> --by=<admin user ID> \
 //        --expect-db=<database name> [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] [--apply]
 //
 // Without --apply it only prints what it would do. With --apply it does it all in one MongoDB
 // transaction (all or nothing) and saves what it changed to scripts/output/. --expect-db must match
 // the database it connects to, so it can't run against the wrong one by mistake. Safe to re-run:
 // converted slips are kind OUT, so they're no longer found.
-const fs = require('fs');
-const path = require('path');
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const Item = require('../src/models/Item');
-const Transaction = require('../src/models/Transaction');
-const { LEDGER_ORDER } = require('../src/models/Transaction');
-const ReceivingReport = require('../src/models/ReceivingReport');
-const { kindFilter } = require('../src/models/ReceivingReport');
-const User = require('../src/models/User');
-const AuditLog = require('../src/models/AuditLog');
-const { isCostCenter, costCenterLabel } = require('../src/config/costCenters');
-const { recalculateItem, walkLedger } = require('../src/services/balance.service');
-const { itemTarget } = require('../src/services/audit.service');
-const { parseDay } = require('../src/utils/parse');
+import fs from 'fs';
+import path from 'path';
+import mongoose, { type Types } from 'mongoose';
+import connectDB from '../src/config/db';
+import Item from '../src/models/Item';
+import Transaction from '../src/models/Transaction';
+import ReceivingReport from '../src/models/ReceivingReport';
+import User from '../src/models/User';
+import AuditLog from '../src/models/AuditLog';
+import { isCostCenter, costCenterLabel, type CostCenter } from '../src/config/costCenters';
+import { recalculateItem, walkLedger } from '../src/services/balance.service';
+import { itemTarget } from '../src/services/audit.service';
+import { parseDay } from '../src/utils/parse';
+
+const { LEDGER_ORDER } = Transaction;
+const { kindFilter } = ReceivingReport;
+
+type ArgName = 'cost-center' | 'worker' | 'by' | 'expect-db' | 'from' | 'to';
+type Args = ReturnType<typeof parseArgs>;
+// A user as these functions read it (lean).
+interface Person {
+  _id: Types.ObjectId;
+  userId: string;
+  name: string;
+  role: string;
+}
+type Plan = Awaited<ReturnType<typeof planConversion>>;
 
 const SCRIPT = 'scripts/convert-brr-to-batch-out.js';
 const REASON = 'Saved as a receiving report (IN) instead of a Batch Out (OUT)';
 const USAGE =
-  'Usage: node scripts/convert-brr-to-batch-out.js --cost-center=carlota --worker=<user ID> --by=<admin user ID> ' +
+  'Usage: npx tsx scripts/convert-brr-to-batch-out.ts --cost-center=carlota --worker=<user ID> --by=<admin user ID> ' +
   '--expect-db=<database name> [--from=YYYY-MM-DD] [--to=YYYY-MM-DD] [--apply]';
 
-const dayText = (date) => new Date(date).toISOString().slice(0, 10);
+const dayText = (date: Date | string) => new Date(date).toISOString().slice(0, 10);
 
-function parseArgs(argv) {
-  const args = { apply: false };
+function parseArgs(argv: string[]) {
+  const args: { apply: boolean } & Partial<Record<ArgName, string>> = { apply: false };
   for (const arg of argv) {
     if (arg === '--apply') {
       args.apply = true;
@@ -50,7 +62,7 @@ function parseArgs(argv) {
     }
     const match = arg.match(/^--(cost-center|worker|by|expect-db|from|to)=(.*)$/);
     if (!match) throw new Error(`Unknown argument "${arg}".\n${USAGE}`);
-    args[match[1]] = match[2].trim();
+    args[match[1] as ArgName] = match[2].trim();
   }
   if (!isCostCenter(args['cost-center'])) throw new Error(`--cost-center must be a cost center.\n${USAGE}`);
   if (!args.worker) throw new Error(`--worker is required (the user ID who saved the slips).\n${USAGE}`);
@@ -71,7 +83,7 @@ function parseArgs(argv) {
 }
 
 // Refuses to go on unless connected to the database named on the command line.
-function assertDatabase(expectDb) {
+function assertDatabase(expectDb: string) {
   const actual = mongoose.connection.name;
   if (actual !== expectDb) {
     throw new Error(`Connected to database "${actual}", but --expect-db is "${expectDb}". Nothing was changed.`);
@@ -80,13 +92,13 @@ function assertDatabase(expectDb) {
 
 // Finds the worker's receiving reports in the cost center and checks every entry on them.
 // `problems` stop the fix; `warnings` are worth a look but don't.
-async function planConversion({ costCenter, worker, from, to }) {
+async function planConversion({ costCenter, worker, from, to }: Pick<Args, 'costCenter' | 'from' | 'to'> & { worker: Person }) {
   const dateFilter = from || to ? { date: { ...(from && { $gte: from }), ...(to && { $lte: to }) } } : {};
   const slips = await ReceivingReport.find({ costCenter, createdBy: worker._id, ...kindFilter('IN'), ...dateFilter })
     .sort({ date: 1, createdAt: 1 })
     .lean();
 
-  const costCenterItemIds = await Item.distinct('_id', { costCenter });
+  const costCenterItemIds = (await Item.distinct('_id', { costCenter })) as Types.ObjectId[];
   const inCostCenter = new Set(costCenterItemIds.map(String));
   const lineIds = slips.flatMap((slip) => slip.lines.map((line) => line.transaction).filter(Boolean));
   const entries = await Transaction.find({ _id: { $in: lineIds } }).lean();
@@ -157,7 +169,7 @@ async function planConversion({ costCenter, worker, from, to }) {
   return { slips, entries, itemRows, problems, warnings };
 }
 
-function printPlan(plan, { costCenter, worker }) {
+function printPlan(plan: Plan, { costCenter, worker }: { costCenter: CostCenter; worker: Person }) {
   console.log(`\n${costCenterLabel(costCenter)} · receiving reports saved by ${worker.userId} (${worker.name})\n`);
   if (!plan.slips.length) return;
   console.table(
@@ -184,7 +196,7 @@ function printPlan(plan, { costCenter, worker }) {
   for (const warning of plan.warnings) console.log(`Warning: ${warning}`);
 }
 
-async function applyConversion(plan, { costCenter, worker }, admin) {
+async function applyConversion(plan: Plan, { costCenter, worker }: { costCenter: CostCenter; worker: Person }, admin: Person) {
   const actor = { user: admin._id, userId: admin.userId, name: admin.name, role: admin.role };
   const entryIds = plan.entries.map((entry) => entry._id);
   const slipIds = plan.slips.map((slip) => slip._id);
@@ -220,7 +232,8 @@ async function applyConversion(plan, { costCenter, worker }, admin) {
     const balances = [];
     for (const { item } of plan.itemRows) {
       const saved = await recalculateItem(item._id, session);
-      balances.push({ itemId: item.itemId, balance: saved.balance });
+      // The item exists: it was read for the plan.
+      balances.push({ itemId: item.itemId, balance: saved!.balance });
     }
 
     const logs = plan.entries.map((entry) => {
@@ -229,7 +242,7 @@ async function applyConversion(plan, { costCenter, worker }, admin) {
         action: 'transaction.update',
         actor,
         costCenter,
-        target: itemTarget(itemById.get(String(entry.item))),
+        target: itemTarget(itemById.get(String(entry.item))!),
         changes: { type: { from: 'IN', to: 'OUT' } },
         details: { transactionId: entry._id, reportNo: slip?.reportNo, reason: REASON },
         userAgent: SCRIPT,
@@ -242,7 +255,7 @@ async function applyConversion(plan, { costCenter, worker }, admin) {
 }
 
 // What changed, kept on disk as a record (scripts/output/ is git-ignored).
-function saveRecord(plan, args, result) {
+function saveRecord(plan: Plan, args: Args, result: Awaited<ReturnType<typeof applyConversion>>) {
   const dir = path.join(__dirname, 'output');
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `convert-brr-to-batch-out-${args.costCenter}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
@@ -310,4 +323,4 @@ if (require.main === module) {
     .finally(() => mongoose.disconnect());
 }
 
-module.exports = { parseArgs, assertDatabase, planConversion, applyConversion };
+export { parseArgs, assertDatabase, planConversion, applyConversion };

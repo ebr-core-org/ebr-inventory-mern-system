@@ -1,11 +1,12 @@
 // One-time move to per-user permissions: every warehouse user and encoder saved before them
-// gets their role's defaults (config/permissions.js), so no one gains or loses access. Admins
+// gets their role's defaults (config/permissions.ts), so no one gains or loses access. Admins
 // get none (they can do everything). Safe to re-run: accounts that have permissions are left alone.
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const User = require('../src/models/User');
-const { ROLES } = require('../src/models/User');
-const { defaultPermissions } = require('../src/config/permissions');
+import mongoose from 'mongoose';
+import connectDB from '../src/config/db';
+import User from '../src/models/User';
+import { defaultPermissions } from '../src/config/permissions';
+
+const { ROLES } = User;
 
 async function main() {
   await connectDB();

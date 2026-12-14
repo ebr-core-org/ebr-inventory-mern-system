@@ -1,31 +1,41 @@
 // One-time fix for items saved under another spelling of a brand (see BRAND_ALIASES in
-// src/models/Item.js), e.g. "GOOD YEAR": renames their brand to the main one (GOODYEAR), so the
+// src/models/Item.ts), e.g. "GOOD YEAR": renames their brand to the main one (GOODYEAR), so the
 // Brand list shows it once. Only the item's brand changes; its ledger stays as it is.
 //
-//   node scripts/fix-brand-aliases.js --by=<admin user ID>
+//   npx tsx scripts/fix-brand-aliases.ts --by=<admin user ID>
 //
 // Without --apply it only prints what it would do. With --apply it renames them all in one
 // MongoDB transaction (all or nothing) and records the brand change in the Activity log.
 // An item is skipped when its cost center already has the same item (code + type / design) under
 // the main brand: those two would have to be merged, which this script doesn't do.
 // Safe to re-run: renamed items no longer match.
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const Item = require('../src/models/Item');
-const { BRAND_ALIASES } = require('../src/models/Item');
-const User = require('../src/models/User');
-const AuditLog = require('../src/models/AuditLog');
-const { costCenterLabel } = require('../src/config/costCenters');
-const { itemTarget } = require('../src/services/audit.service');
+import mongoose, { type Types } from 'mongoose';
+import connectDB from '../src/config/db';
+import Item from '../src/models/Item';
+import User from '../src/models/User';
+import AuditLog from '../src/models/AuditLog';
+import { costCenterLabel } from '../src/config/costCenters';
+import { itemTarget } from '../src/services/audit.service';
 
-function readArgs(argv) {
-  const args = { apply: false };
+const { BRAND_ALIASES } = Item;
+
+// The admin doing the fix, for the Activity log.
+interface Admin {
+  _id: Types.ObjectId;
+  userId: string;
+  name: string;
+  role: string;
+}
+type Plan = Awaited<ReturnType<typeof planRenames>>[number];
+
+function readArgs(argv: string[]) {
+  const args: { apply: boolean; by?: string } = { apply: false };
   for (const arg of argv) {
     if (arg === '--apply') args.apply = true;
     const match = arg.match(/^--(by)=(.*)$/);
-    if (match) args[match[1]] = match[2];
+    if (match) args[match[1] as 'by'] = match[2];
   }
-  if (!args.by) throw new Error('Usage: node scripts/fix-brand-aliases.js --by=<admin user ID> [--apply]');
+  if (!args.by) throw new Error('Usage: npx tsx scripts/fix-brand-aliases.ts --by=<admin user ID> [--apply]');
   return args;
 }
 
@@ -42,7 +52,7 @@ async function planRenames() {
   return plans;
 }
 
-function printPlan(plans) {
+function printPlan(plans: Plan[]) {
   console.table(
     plans.map(({ item, to, match, action }) => ({
       'Item ID': item.itemId,
@@ -50,14 +60,14 @@ function printPlan(plans) {
       Description: item.code,
       Brand: item.brand,
       Archived: item.archivedAt ? 'yes' : '',
-      Action: action === 'skip' ? `skip: same item ${match.itemId} already under ${to}` : `rename to ${to}`,
+      Action: action === 'skip' ? `skip: same item ${match!.itemId} already under ${to}` : `rename to ${to}`,
     })),
   );
-  const count = (action) => plans.filter((p) => p.action === action).length;
+  const count = (action: string) => plans.filter((p) => p.action === action).length;
   console.log(`Rename: ${count('rename')} · Skip: ${count('skip')}`);
 }
 
-async function applyRenames(plans, admin) {
+async function applyRenames(plans: Plan[], admin: Admin) {
   const actor = { user: admin._id, userId: admin.userId, name: admin.name, role: admin.role };
   await mongoose.connection.transaction(async (session) => {
     const logs = [];

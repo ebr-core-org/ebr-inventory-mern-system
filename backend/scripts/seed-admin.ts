@@ -1,7 +1,10 @@
 // Creates the first admin from SEED_ADMIN_* in .env. Safe to re-run: skips if the ID exists.
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const User = require('../src/models/User');
+import mongoose from 'mongoose';
+import connectDB from '../src/config/db';
+import User from '../src/models/User';
+
+// A user document's password method (models/User.ts); Mongoose doesn't type methods added later.
+type WithSetPassword = { setPassword(password: string): Promise<void> };
 
 const PLACEHOLDER = 'change-me';
 
@@ -27,7 +30,7 @@ async function main() {
   }
 
   const user = new User({ userId, name, role: 'admin' });
-  await user.setPassword(password);
+  await (user as unknown as WithSetPassword).setPassword(password);
   await user.save();
   console.log(`Created admin "${user.userId}" (${user.name}).`);
 }

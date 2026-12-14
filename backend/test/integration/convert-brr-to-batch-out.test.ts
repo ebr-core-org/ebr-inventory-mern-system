@@ -26,7 +26,7 @@ let servitekClerk: TestUser;
 let tube: ItemDoc;
 let tire: ItemDoc;
 let servitekTube: ItemDoc;
-const args = { costCenter: 'carlota', from: null, to: null };
+const args = { costCenter: 'carlota' as const, from: null, to: null };
 
 const brr = (user: TestUser, costCenter: string, body: object) =>
   as(user, costCenter).post('/api/receiving-reports', { date: '2026-12-01', customerName: 'bis# 1', receivedBy: 'grace', ...body });

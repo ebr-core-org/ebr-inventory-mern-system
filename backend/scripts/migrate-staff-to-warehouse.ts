@@ -1,9 +1,9 @@
 // One-time rename of the "staff" role to "warehouse", on users and on the user copies kept in
 // the activity log. Safe to re-run: once nothing has the old role, it changes nothing.
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const User = require('../src/models/User');
-const AuditLog = require('../src/models/AuditLog');
+import mongoose from 'mongoose';
+import connectDB from '../src/config/db';
+import User from '../src/models/User';
+import AuditLog from '../src/models/AuditLog';
 
 async function main() {
   await connectDB();

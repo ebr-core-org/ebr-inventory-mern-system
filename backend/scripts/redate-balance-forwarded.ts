@@ -4,24 +4,34 @@
 // items are included. Running balances don't change (the opening entry always comes first in the
 // ledger); each item's last transaction date is refreshed. No audit log entries are written.
 //
-//   node scripts/redate-balance-forwarded.js <cost-center> <old-date> <new-date>            preview: changes nothing
-//   node scripts/redate-balance-forwarded.js <cost-center> <old-date> <new-date> --confirm  re-dates
+//   npx tsx scripts/redate-balance-forwarded.ts <cost-center> <old-date> <new-date>            preview: changes nothing
+//   npx tsx scripts/redate-balance-forwarded.ts <cost-center> <old-date> <new-date> --confirm  re-dates
 //
 // Dates are YYYY-MM-DD. Back up the database first (mongodump).
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const Item = require('../src/models/Item');
-const Transaction = require('../src/models/Transaction');
-const { recalculateItem } = require('../src/services/balance.service');
-const { COST_CENTER_VALUES, isCostCenter } = require('../src/config/costCenters');
-const { parseDay } = require('../src/utils/parse');
+import mongoose from 'mongoose';
+import connectDB from '../src/config/db';
+import Item from '../src/models/Item';
+import Transaction from '../src/models/Transaction';
+import { recalculateItem } from '../src/services/balance.service';
+import { COST_CENTER_VALUES, isCostCenter } from '../src/config/costCenters';
+import { parseDay } from '../src/utils/parse';
+import type { Types } from 'mongoose';
 
-const USAGE = `Usage: node scripts/redate-balance-forwarded.js <${COST_CENTER_VALUES.join('|')}> <old-date> <new-date> [--confirm]
+// The item fields an entry is populated with below.
+interface EntryItem {
+  _id: Types.ObjectId;
+  itemId?: string | null;
+  code: string;
+  brand?: string | null;
+  archivedAt?: Date | null;
+}
+
+const USAGE = `Usage: npx tsx scripts/redate-balance-forwarded.ts <${COST_CENTER_VALUES.join('|')}> <old-date> <new-date> [--confirm]
 Dates are YYYY-MM-DD, e.g. servitek 2026-11-12 2026-10-31`;
 
-const dayText = (date) => date.toISOString().slice(0, 10);
+const dayText = (date: Date) => date.toISOString().slice(0, 10);
 
-function parseArgs(argv) {
+function parseArgs(argv: string[]) {
   const [costCenter, oldText, newText] = argv.filter((arg) => !arg.startsWith('--'));
   if (!isCostCenter(costCenter)) throw new Error(`Unknown cost center "${costCenter ?? ''}".`);
   const oldDate = parseDay(oldText, 'Old date');
@@ -35,17 +45,17 @@ async function main() {
   try {
     args = parseArgs(process.argv.slice(2));
   } catch (err) {
-    console.error(`${err.message}\n\n${USAGE}`);
+    console.error(`${(err as Error).message}\n\n${USAGE}`);
     process.exitCode = 1;
     return;
   }
   const { costCenter, oldDate, newDate, confirm } = args;
 
   await connectDB();
-  const itemIds = await Item.distinct('_id', { costCenter });
+  const itemIds = (await Item.distinct('_id', { costCenter })) as Types.ObjectId[];
   const entries = await Transaction.find({ item: { $in: itemIds }, isBalanceForwarded: true, date: oldDate })
     .select('item type quantity')
-    .populate('item', 'itemId code brand archivedAt')
+    .populate<{ item: EntryItem }>('item', 'itemId code brand archivedAt')
     .lean();
   entries.sort((a, b) => String(a.item?.itemId ?? '').localeCompare(String(b.item?.itemId ?? '')));
   const affected = entries.map((entry) => entry.item._id);

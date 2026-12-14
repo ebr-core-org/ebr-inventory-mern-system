@@ -25,9 +25,9 @@ Run a single file with `npx vitest run path/to/file.test.ts`, or only the tests 
 ## The databases are safe
 
 - **Production** (`ebr_inventory`, Render) and **staging** (`ebr_inventory_staging`, your `backend/.env`) are never used by tests.
-- `backend/test/setup/env.js` replaces `MONGO_URI` and the other settings before the app loads, so the values in `.env` are never read.
+- `backend/test/setup/env.ts` replaces `MONGO_URI` and the other settings before the app loads, so the values in `.env` are never read.
 - The integration tests start a **throwaway in-memory MongoDB** (`mongodb-memory-server`). It needs no setup and is deleted when the run ends.
-- `backend/test/helpers/db.js` **refuses to connect to anything but localhost**. Always connect through it (`db.connect(inject('mongoUri'))`), never with `mongoose.connect` directly.
+- `backend/test/helpers/db.ts` **refuses to connect to anything but localhost**. Always connect through it (`db.connect(inject('mongoUri'))`), never with `mongoose.connect` directly.
 - Frontend tests fake the API with MSW. A request that a test doesn't answer **fails the test**, so nothing can reach a server.
 
 ## Where tests go
@@ -101,15 +101,15 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
 
 ## TypeScript
 
-The code is moving from JavaScript to TypeScript **one file at a time**. The frontend is done: everything in `frontend/src` and `frontend/test` is TypeScript, and only the tool configs at its root (vite, vitest, eslint) are JavaScript. In the backend, `.js` and `.ts` files still live side by side (`allowJs` in `backend/tsconfig.json`).
+The code is TypeScript: the app, its tests and `backend/scripts/`. The only JavaScript left is the tool configs (`frontend/vite.config.js`, `vitest.config.js`, `eslint.config.js` and `backend/vitest.config.mjs`). Neither package allows `.js` files any more (no `allowJs`), so new code is `.ts`/`.tsx`.
 
-- Only `.ts`/`.tsx` files are type-checked, in strict mode. Backend `.js` files are left alone (`checkJs: false`).
+- Every `.ts`/`.tsx` file is type-checked, in strict mode.
 - `npm run typecheck` (in `backend/` or `frontend/`) runs `tsc`, which only checks and never writes files. Vite still builds the frontend.
 - A conversion PR renames files and adds types, with **no logic changes**. Refactors go in their own PR.
 - If a type is unclear, use `any` with a `// TODO(ts)` comment rather than changing runtime code to please the compiler.
 - `frontend/src/api/types.ts` describes what the API sends back (from the backend's models and controllers). When a backend response changes, update it in the same PR.
 - Backend: production runs compiled JavaScript. `npm run build` (`tsconfig.build.json`) compiles `server.ts` and `src/` into `backend/dist/`, the Dockerfile runs `node backend/dist/server.js`, and a type error stops the build. Locally, `npm run dev` and the scripts in `backend/scripts/` run the sources with `tsx`, so `.ts` files work without building. Tests run the sources too: they load the app with Node's own `require` (`createRequire`), and `test/setup/typescript.ts` registers tsx's require hook so that can read `.ts` files. A `.ts` test types what it requires with `typeof import`, e.g. `const Item = require('../../src/models/Item') as typeof import('../../src/models/Item')`. Keep loading the app through `require`, never `import`: the helpers load it the same way, and both must share one copy of mongoose and the models. Tests are checked by `test/tsconfig.json` (`module: Preserve`, because vitest runs them as ES modules), which `npm run typecheck` runs after the app's own check.
-- Backend `.ts` files stay CommonJS for the JavaScript that still `require`s them: export with `export =`, and keep a model's extras on the model, e.g. `export = Object.assign(mongoose.model('Item', itemSchema), { ACTIVE, CATEGORIES })`. That compiles to the same `module.exports` as before. From another `.ts` file, use a default import (`import Item from '../models/Item'`); named imports from an `export =` module don't compile.
+- Backend `.ts` files stay CommonJS, because the tests load them with `require`: export with `export =`, and keep a model's extras on the model, e.g. `export = Object.assign(mongoose.model('Item', itemSchema), { ACTIVE, CATEGORIES })`. That compiles to the same `module.exports` as before. From another `.ts` file, use a default import (`import Item from '../models/Item'`); named imports from an `export =` module don't compile.
 
 ## Branches and releases
 
@@ -117,4 +117,4 @@ The code is moving from JavaScript to TypeScript **one file at a time**. The fro
 - Feature PRs into `staging` may be **squash** merged. **`staging` ↔ `main` PRs use "Create a merge commit"**, never squash: squashing loses the shared history and causes conflicts on the next sync.
 - Never delete `staging` or `main`. Delete feature branches once their PR is merged.
 - Production on Render runs `main` and is deployed by hand. **Take a `mongodump` before deploying** any release that changes `backend/src`.
-- Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first). Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.ts` is an example.
+- Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first), through their `npm run` name or `npx tsx scripts/<name>.ts`. Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.ts` is an example.
