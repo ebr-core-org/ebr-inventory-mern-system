@@ -1,4 +1,4 @@
-/* global process */
+/// <reference types="node" />
 import '@testing-library/jest-dom/vitest'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll } from 'vitest'
@@ -9,7 +9,8 @@ process.env.TZ = 'Asia/Manila'
 
 // Fake API (MSW): each test file adds the responses it needs with server.use(...).
 // A request nobody answers fails the test, so nothing can reach a real server.
-beforeAll(() => server.listen({ onUnhandledRequest: 'error' }))
+// (MSW 3 calls this option onUnhandledFrame; the old onUnhandledRequest was ignored, so it only warned.)
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }))
 afterEach(() => {
   cleanup()
   server.resetHandlers()

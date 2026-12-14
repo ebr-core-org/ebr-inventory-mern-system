@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { DAILY_REPORT_SORTS, ITEM_SORTS, TRANSACTION_SORTS, readSort } from './sorts'
 
 describe('readSort', () => {
-  const params = (query) => new URLSearchParams(query)
+  const params = (query: string) => new URLSearchParams(query)
 
   it('reads a known sort from the URL', () => {
     expect(readSort(params('sort=brand'), ITEM_SORTS)).toBe('brand')

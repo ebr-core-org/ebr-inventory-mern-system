@@ -16,7 +16,7 @@ function ItemsStub() {
   const { user } = useAuth()
   return (
     <>
-      <p>Items page for {user.name}</p>
+      <p>Items page for {user!.name}</p>
       <button type="button" onClick={() => api.get('/items').catch(() => {})}>
         Reload items
       </button>
@@ -41,12 +41,12 @@ function renderApp(path = '/items') {
   )
 }
 
-let loginRequests
+let loginRequests: unknown[]
 beforeEach(() => {
   loginRequests = []
   server.use(http.get('/api/auth/me', () => HttpResponse.json({ message: 'Not signed in' }, { status: 401 })))
 })
-const answerLogin = (response) =>
+const answerLogin = (response: () => Response) =>
   server.use(
     http.post('/api/auth/login', async ({ request }) => {
       loginRequests.push(await request.json())
@@ -54,7 +54,7 @@ const answerLogin = (response) =>
     }),
   )
 
-async function logIn(userId, password) {
+async function logIn(userId: string, password: string) {
   const user = userEvent.setup()
   await user.type(await screen.findByLabelText('Username'), userId)
   await user.type(screen.getByLabelText('Password'), password)

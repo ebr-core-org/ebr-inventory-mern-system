@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // The module reads sessionStorage when it loads, so each test loads a fresh copy.
-let views
+let views: typeof import('./rememberedViews')
 beforeEach(async () => {
   sessionStorage.clear()
   vi.resetModules()

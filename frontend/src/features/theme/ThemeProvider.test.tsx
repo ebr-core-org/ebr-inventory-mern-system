@@ -10,17 +10,18 @@ const renderToggle = () =>
       <ThemeToggle />
     </ThemeProvider>,
   )
-const switchTo = (theme) => userEvent.setup().click(screen.getByRole('button', { name: `Switch to ${theme} mode` }))
+const switchTo = (theme: string) => userEvent.setup().click(screen.getByRole('button', { name: `Switch to ${theme} mode` }))
 const pageTheme = () => document.documentElement.dataset.theme
 
 // The computer's own light / dark setting (jsdom has no matchMedia).
-let setComputerDark
-function fakeComputer(isDark) {
-  const listeners = new Set()
+type Listener = (event: { matches: boolean }) => void
+let setComputerDark: (matches: boolean) => void
+function fakeComputer(isDark: boolean) {
+  const listeners = new Set<Listener>()
   const query = {
     matches: isDark,
-    addEventListener: (_, listener) => listeners.add(listener),
-    removeEventListener: (_, listener) => listeners.delete(listener),
+    addEventListener: (_: string, listener: Listener) => listeners.add(listener),
+    removeEventListener: (_: string, listener: Listener) => listeners.delete(listener),
   }
   vi.stubGlobal('matchMedia', () => query)
   setComputerDark = (matches) => {

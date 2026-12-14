@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { EMPTY_FILTERS, NO_BRAND, countActiveFilters, datePresets, filterChips, readFilters } from './filters'
+import { type Filters, EMPTY_FILTERS, NO_BRAND, countActiveFilters, datePresets, filterChips, readFilters } from './filters'
 
 afterEach(() => vi.useRealTimers())
 
-const filters = (changes) => ({ ...EMPTY_FILTERS, ...changes })
+const filters = (changes: Partial<Filters>) => ({ ...EMPTY_FILTERS, ...changes })
 
 describe('readFilters', () => {
   it('reads every filter from the URL, lists as repeated keys', () => {
@@ -27,7 +27,7 @@ describe('countActiveFilters', () => {
 })
 
 describe('filterChips', () => {
-  const labels = (f, options) => filterChips(f, options).map((chip) => chip.label)
+  const labels = (f: Filters, options?: Parameters<typeof filterChips>[1]) => filterChips(f, options).map((chip) => chip.label)
 
   it('labels each active filter', () => {
     expect(

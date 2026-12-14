@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+// 'mars' stands for a value that isn't a cost center (old or mistyped data).
+import type { CostCenter } from '../api/types'
 import { COST_CENTERS, costCenterLabel, isCostCenter, userCostCenters } from './costCenters'
 
 describe('cost centers', () => {
@@ -17,13 +19,13 @@ describe('userCostCenters', () => {
   })
 
   it('gives others their assigned ones, in the usual order, ignoring unknown values', () => {
-    expect(userCostCenters({ role: 'warehouse', costCenters: ['carlota', 'mars', 'servitek'] })).toEqual(['servitek', 'carlota'])
+    expect(userCostCenters({ role: 'warehouse', costCenters: ['carlota', 'mars' as CostCenter, 'servitek'] })).toEqual(['servitek', 'carlota'])
   })
 
   it('falls back to the single costCenter of older accounts', () => {
     expect(userCostCenters({ role: 'warehouse', costCenter: 'repair-shop' })).toEqual(['repair-shop'])
     expect(userCostCenters({ role: 'warehouse', costCenters: [], costCenter: 'repair-shop' })).toEqual(['repair-shop'])
-    expect(userCostCenters({ role: 'warehouse', costCenter: 'mars' })).toEqual([])
+    expect(userCostCenters({ role: 'warehouse', costCenter: 'mars' as CostCenter })).toEqual([])
   })
 
   it('gives nobody nothing', () => {

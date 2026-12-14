@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import type { Item } from '../../api/types'
 import {
+  type TransferErrors,
+  type TransferForm,
+  type TransferLine,
   changeSide,
   emptyLine,
   filledLinesOf,
@@ -12,11 +16,12 @@ import {
   validateTransfer,
 } from './transferLines'
 
-const tube = { _id: 't1', itemId: 'ITM-00001', balance: 5 }
-const tube2 = { _id: 't2', itemId: 'ITM-00002', balance: 0 }
-const tire = { _id: 'r1', itemId: 'ITM-00003', balance: 10 }
-const line = (changes) => ({ ...emptyLine(), ...changes })
-const picked = (changes) => line({ outQty: '1', inQty: '1', fromText: 'TUBE', fromItem: tube, toText: 'TUBE', toItem: tube2, ...changes })
+// Just the item fields the rules read.
+const tube = { _id: 't1', itemId: 'ITM-00001', balance: 5 } as Item
+const tube2 = { _id: 't2', itemId: 'ITM-00002', balance: 0 } as Item
+const tire = { _id: 'r1', itemId: 'ITM-00003', balance: 10 } as Item
+const line = (changes?: Partial<TransferLine>): TransferLine => ({ ...emptyLine(), ...changes })
+const picked = (changes?: Partial<TransferLine>) => line({ outQty: '1', inQty: '1', fromText: 'TUBE', fromItem: tube, toText: 'TUBE', toItem: tube2, ...changes })
 
 describe('a new line', () => {
   it('is empty, with its own key', () => {
@@ -59,7 +64,7 @@ describe('Qty in follows Qty out until it is typed', () => {
 })
 
 describe('changing From or To', () => {
-  const state = { from: 'servitek', to: 'carlota', lines: [picked({ outQty: '2' })] }
+  const state: Pick<TransferForm, 'from' | 'to' | 'lines'> = { from: 'servitek', to: 'carlota', lines: [picked({ outQty: '2' })] }
 
   it("clears the items on that side, which belong to the old cost center", () => {
     const next = changeSide(state, 'to', 'repair-shop')
@@ -102,7 +107,7 @@ describe('totals and the negative stock warning', () => {
 })
 
 describe('validateTransfer', () => {
-  const valid = { from: 'servitek', to: 'carlota', date: '2026-11-20', reference: '', lines: [picked()] }
+  const valid: TransferForm = { from: 'servitek', to: 'carlota', date: '2026-11-20', reference: '', lines: [picked()] }
 
   it('passes a complete transfer, skipping blank lines', () => {
     const errors = validateTransfer({ ...valid, lines: [picked(), line()] })
@@ -110,7 +115,7 @@ describe('validateTransfer', () => {
     expect(isValid(errors)).toBe(true)
   })
 
-  it.each([
+  it.each<[Partial<TransferForm>, keyof TransferErrors, string]>([
     [{ to: 'servitek' }, 'sides', 'Pick two different cost centers'],
     [{ to: '' }, 'sides', 'Pick two different cost centers'],
     [{ date: '' }, 'date', 'Pick the transfer date'],

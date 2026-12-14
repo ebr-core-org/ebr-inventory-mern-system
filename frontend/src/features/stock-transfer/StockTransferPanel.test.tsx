@@ -1,25 +1,26 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { UserEvent } from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../../test/server'
-import { CostCenterContext } from '../costCenter/CostCenterContext'
+import { CostCenterContext, type CostCenterValue } from '../costCenter/CostCenterContext'
 import StockTransferPanel from './StockTransferPanel'
 
 // What the item search finds in each cost center (X-Cost-Center).
-const ITEMS = {
+const ITEMS: Record<string, object[]> = {
   servitek: [{ _id: 's1', itemId: 'ITM-00001', code: '2.25-17', brand: 'IZUMI', category: 'TUBES', balance: 5 }],
   carlota: [{ _id: 'c1', itemId: 'ITM-00900', code: '2.25-17', brand: 'IZUMI', category: 'TUBES', balance: 0 }],
 }
 
-let saved
-let onSaved
+let saved: unknown[]
+let onSaved: ReturnType<typeof vi.fn<() => void>>
 beforeEach(() => {
   saved = []
   onSaved = vi.fn()
   server.use(
     http.get('/api/items/search', ({ request }) =>
-      HttpResponse.json({ items: ITEMS[request.headers.get('X-Cost-Center')] ?? [] }),
+      HttpResponse.json({ items: ITEMS[request.headers.get('X-Cost-Center') ?? ''] ?? [] }),
     ),
     http.post('/api/transfers', async ({ request }) => {
       saved.push(await request.json())
@@ -27,7 +28,8 @@ beforeEach(() => {
     }),
   )
   render(
-    <CostCenterContext.Provider value={{ costCenter: 'servitek', allowed: ['servitek', 'carlota', 'repair-shop'] }}>
+    // The panel only reads costCenter and allowed.
+    <CostCenterContext.Provider value={{ costCenter: 'servitek', allowed: ['servitek', 'carlota', 'repair-shop'] } as CostCenterValue}>
       <StockTransferPanel onClose={() => {}} onSaved={onSaved} />
     </CostCenterContext.Provider>,
   )
@@ -36,7 +38,7 @@ beforeEach(() => {
 const qtyOut = () => screen.getByLabelText('Line 1 quantity out')
 const qtyIn = () => screen.getByLabelText('Line 1 quantity in')
 
-async function pick(user, side, text) {
+async function pick(user: UserEvent, side: string, text: string) {
   await user.type(screen.getByRole('combobox', { name: `Line 1 ${side} item` }), text)
   await user.click(await screen.findByRole('option', { name: /ITM-/ }))
 }

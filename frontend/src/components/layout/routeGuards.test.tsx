@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { describe, expect, it } from 'vitest'
-import { AuthContext } from '../../features/auth/AuthContext'
+import type { Permission, User } from '../../api/types'
+import { AuthContext, type AuthValue } from '../../features/auth/AuthContext'
 import AdminRoute from './AdminRoute'
 import PermissionRoute from './PermissionRoute'
 import ProtectedRoute from './ProtectedRoute'
@@ -12,9 +13,10 @@ function LoginStub() {
 }
 
 // The app's route guards (App.tsx), with simple pages behind them.
-function renderAt(path, { user = null, isLoading = false } = {}) {
+function renderAt(path: string, { user = null, isLoading = false }: { user?: User | null; isLoading?: boolean } = {}) {
   render(
-    <AuthContext.Provider value={{ user, isLoading }}>
+    // The guards only read user and isLoading.
+    <AuthContext.Provider value={{ user, isLoading } as AuthValue}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route path="/login" element={<LoginStub />} />
@@ -36,8 +38,9 @@ function renderAt(path, { user = null, isLoading = false } = {}) {
   )
 }
 
-const warehouse = (permissions) => ({ role: 'warehouse', name: 'Wendy', permissions })
-const admin = { role: 'admin', name: 'Ana', permissions: [] }
+// Just the fields the guards read.
+const warehouse = (permissions: Permission[]) => ({ role: 'warehouse', name: 'Wendy', permissions }) as User
+const admin = { role: 'admin', name: 'Ana', permissions: [] } as unknown as User
 
 describe('signing in', () => {
   it('waits while the session is being restored', () => {
@@ -69,7 +72,7 @@ describe('pages behind a permission', () => {
   })
 
   it("uses the role's defaults for accounts saved without permissions", () => {
-    renderAt('/reconcile', { user: { role: 'accounting', name: 'Acc' } })
+    renderAt('/reconcile', { user: { role: 'accounting', name: 'Acc' } as User })
     expect(screen.getByText('Reconcile page')).toBeInTheDocument()
   })
 
