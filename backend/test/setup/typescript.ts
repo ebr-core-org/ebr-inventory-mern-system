@@ -3,7 +3,8 @@
 // Registered once per worker: setup files run again for every test file.
 import { register } from 'tsx/cjs/api';
 
-if (!globalThis.__tsxRegistered) {
+const state = globalThis as { __tsxRegistered?: boolean };
+if (!state.__tsxRegistered) {
   register();
-  globalThis.__tsxRegistered = true;
+  state.__tsxRegistered = true;
 }

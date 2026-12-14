@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const { parseDay, parseWholeNumber, parseObjectId, containsRegex, searchWords, allWordsFilter, parsePage } =
-  require('../../../src/utils/parse');
+  require('../../../src/utils/parse') as typeof import('../../../src/utils/parse');
 
 describe('parseDay', () => {
   it('turns YYYY-MM-DD into UTC midnight', () => {
@@ -64,7 +64,7 @@ describe('search text', () => {
 
   it('allWordsFilter needs every word in some field', () => {
     expect(allWordsFilter('   ', ['code'])).toBeNull();
-    const filter = allWordsFilter('tube izumi', ['code', 'brand']);
+    const filter = allWordsFilter('tube izumi', ['code', 'brand'])!;
     expect(filter.$and).toHaveLength(2);
     expect(filter.$and[0].$or.map((c) => Object.keys(c)[0])).toEqual(['code', 'brand']);
     expect(filter.$and[1].$or[1].brand.test('IZUMI')).toBe(true);

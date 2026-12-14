@@ -1,18 +1,28 @@
 import { createRequire } from 'node:module';
+import type { Request, Response } from 'express';
 import { describe, it, expect, afterEach } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { addClient, broadcast, disconnectUser, sourceClientId, EVERYONE } = require('../../../src/services/events.service');
+const { addClient, broadcast, disconnectUser, sourceClientId, EVERYONE } = require('../../../src/services/events.service') as typeof import('../../../src/services/events.service');
 
 // A stand-in for an open live-updates response: records what it was sent.
-function connect(user) {
-  const res = { sent: [], ended: false, write: (msg) => res.sent.push(msg), end: () => (res.ended = true) };
-  res.remove = addClient(res, user);
-  return res;
+type User = Parameters<typeof addClient>[1];
+interface FakeResponse {
+  sent: string[];
+  ended: boolean;
+  write: (msg: string) => number;
+  end: () => boolean;
+  remove?: () => boolean;
+}
+function connect(user: User) {
+  const res: FakeResponse = { sent: [], ended: false, write: (msg) => res.sent.push(msg), end: () => (res.ended = true) };
+  // Only write and end are used, like an open Express response.
+  res.remove = addClient(res as unknown as Response, user);
+  return res as FakeResponse & { remove: () => boolean };
 }
 
-let open = [];
-const tab = (user) => {
+let open: ReturnType<typeof connect>[] = [];
+const tab = (user: User) => {
   const res = connect(user);
   open.push(res);
   return res;
@@ -85,8 +95,10 @@ describe('disconnectUser', () => {
 
 describe('sourceClientId', () => {
   it('reads the X-Client-Id header, capped at 64 characters', () => {
-    expect(sourceClientId({ get: () => 'tab-123' })).toBe('tab-123');
-    expect(sourceClientId({ get: () => 'x'.repeat(100) })).toHaveLength(64);
-    expect(sourceClientId({ get: () => undefined })).toBe('');
+    // Only req.get is read.
+    const req = (value: string | undefined) => ({ get: () => value }) as unknown as Request;
+    expect(sourceClientId(req('tab-123'))).toBe('tab-123');
+    expect(sourceClientId(req('x'.repeat(100)))).toHaveLength(64);
+    expect(sourceClientId(req(undefined))).toBe('');
   });
 });

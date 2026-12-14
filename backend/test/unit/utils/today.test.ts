@@ -2,8 +2,8 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { today } = require('../../../src/utils/parse');
-const { startOfToday } = require('../../../src/utils/filters');
+const { today } = require('../../../src/utils/parse') as typeof import('../../../src/utils/parse');
+const { startOfToday } = require('../../../src/utils/filters') as typeof import('../../../src/utils/filters');
 
 // Tests run in Asia/Manila (UTC+8), like production (test/setup/env.js). Only Date is faked,
 // so nothing else (timers, the database driver) is affected.

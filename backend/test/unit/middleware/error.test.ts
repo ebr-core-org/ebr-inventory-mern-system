@@ -1,11 +1,22 @@
 import { createRequire } from 'node:module';
+import type { Request, Response } from 'express';
 import { describe, it, expect, afterEach } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const HttpError = require('../../../src/utils/httpError');
+const HttpError = require('../../../src/utils/httpError') as typeof import('../../../src/utils/httpError');
 
+// What the handler leaves on the fake response (err: what pino-http logs).
+interface FakeResponse {
+  headers: Record<string, string>;
+  statusCode: number;
+  body: Record<string, unknown>;
+  err?: unknown;
+  status: (code: number) => FakeResponse;
+  json: (body: Record<string, unknown>) => FakeResponse;
+  set: (headers: Record<string, string>) => Record<string, string>;
+}
 function fakeRes() {
-  const res = { headers: {} };
+  const res = { headers: {} } as FakeResponse;
   res.status = (code) => Object.assign(res, { statusCode: code });
   res.json = (body) => Object.assign(res, { body });
   res.set = (headers) => Object.assign(res.headers, headers);
@@ -13,15 +24,21 @@ function fakeRes() {
 }
 
 // error.js reads NODE_ENV once, when loaded, so each environment gets a fresh copy.
-function loadErrorHandler(nodeEnv) {
+function loadErrorHandler(nodeEnv: string) {
   process.env.NODE_ENV = nodeEnv;
   for (const path of ['../../../src/config/env', '../../../src/middleware/error']) delete require.cache[require.resolve(path)];
-  return require('../../../src/middleware/error');
+  return require('../../../src/middleware/error') as typeof import('../../../src/middleware/error');
 }
 
-function handle(err, nodeEnv = 'test') {
+function handle(err: unknown, nodeEnv = 'test') {
   const res = fakeRes();
-  loadErrorHandler(nodeEnv).errorHandler(err, { method: 'GET', originalUrl: '/x' }, res, () => {});
+  // Only these request and response fields are used.
+  loadErrorHandler(nodeEnv).errorHandler(
+    err as Parameters<ReturnType<typeof loadErrorHandler>['errorHandler']>[0],
+    { method: 'GET', originalUrl: '/x' } as Request,
+    res as unknown as Response,
+    () => {},
+  );
   return res;
 }
 

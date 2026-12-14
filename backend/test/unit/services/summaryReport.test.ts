@@ -2,11 +2,11 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const ExcelJS = require('exceljs');
+const ExcelJS = require('exceljs') as typeof import('exceljs');
 const { readSummaryReport, parseRowDate, parseLongDate, categoryFor, cellValue } =
-  require('../../../src/services/summaryReport.service');
+  require('../../../src/services/summaryReport.service') as typeof import('../../../src/services/summaryReport.service');
 
-const day = (text) => new Date(`${text}T00:00:00.000Z`);
+const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
 
 describe('parseRowDate', () => {
   it.each([
@@ -80,12 +80,13 @@ describe('cellValue', () => {
     [{ value: { error: '#REF!' } }, null],
     [{ value: undefined }, null],
   ])('reads %j', (cell, expected) => {
-    expect(cellValue(cell)).toEqual(expected);
+    // Plain stand-ins for ExcelJS cell values, some of them shapes its types don't list.
+    expect(cellValue(cell as Parameters<typeof cellValue>[0])).toEqual(expected);
   });
 });
 
 // Builds an .xlsx in memory: rows[0] is the header row.
-async function xlsx(rows, { sheetName = 'Summary Report', titleRows = 0 } = {}) {
+async function xlsx(rows: unknown[][], { sheetName = 'Summary Report', titleRows = 0 } = {}) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(sheetName);
   for (let i = 0; i < titleRows; i++) sheet.addRow([`Title line ${i + 1}`]);

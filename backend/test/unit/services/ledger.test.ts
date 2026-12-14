@@ -2,12 +2,12 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { walkLedger } = require('../../../src/services/balance.service');
+const { walkLedger } = require('../../../src/services/balance.service') as typeof import('../../../src/services/balance.service');
 
-const IN = (quantity) => ({ type: 'IN', quantity });
-const OUT = (quantity) => ({ type: 'OUT', quantity });
-const RESERVE = (quantity) => ({ type: 'RESERVE', quantity });
-const ADJUST = (countedQuantity) => ({ type: 'ADJUST', quantity: 0, countedQuantity });
+const IN = (quantity: number) => ({ type: 'IN', quantity });
+const OUT = (quantity: number) => ({ type: 'OUT', quantity });
+const RESERVE = (quantity: number) => ({ type: 'RESERVE', quantity });
+const ADJUST = (countedQuantity: number) => ({ type: 'ADJUST', quantity: 0, countedQuantity });
 
 // walkLedger takes an item's entries already in ledger order (balance forwarded first, then by
 // date) and gives the balance after each one, plus the final balance and pending reservations.

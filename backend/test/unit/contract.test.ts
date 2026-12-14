@@ -7,15 +7,16 @@ import { describe, expect, it } from 'vitest';
 
 const require = createRequire(import.meta.url);
 const backend = {
-  permissions: require('../../src/config/permissions'),
-  costCenters: require('../../src/config/costCenters'),
-  itemId: require('../../src/services/itemId.service'),
-  filters: require('../../src/utils/filters'),
-  reports: require('../../src/controllers/reports.controller'),
-  clock: require('../../src/services/clock.service'),
-  ReceivingReport: require('../../src/models/ReceivingReport'),
+  permissions: require('../../src/config/permissions') as typeof import('../../src/config/permissions'),
+  costCenters: require('../../src/config/costCenters') as typeof import('../../src/config/costCenters'),
+  itemId: require('../../src/services/itemId.service') as typeof import('../../src/services/itemId.service'),
+  filters: require('../../src/utils/filters') as typeof import('../../src/utils/filters'),
+  reports: require('../../src/controllers/reports.controller') as typeof import('../../src/controllers/reports.controller'),
+  clock: require('../../src/services/clock.service') as typeof import('../../src/services/clock.service'),
+  ReceivingReport: require('../../src/models/ReceivingReport') as typeof import('../../src/models/ReceivingReport'),
 };
-const frontendFile = (path) => import(new URL(`../../../frontend/src/${path}`, import.meta.url).href);
+// The frontend modules aren't type-checked from here (they're the frontend's, checked there).
+const frontendFile = (path: string) => import(new URL(`../../../frontend/src/${path}`, import.meta.url).href);
 const frontend = {
   permissions: await frontendFile('utils/permissions.ts'),
   costCenters: await frontendFile('utils/costCenters.ts'),
@@ -41,7 +42,7 @@ const USERS = [
 
 describe('permissions', () => {
   it('are the same list, in the same order', () => {
-    expect(frontend.permissions.PERMISSIONS.map((p) => p.value)).toEqual(backend.permissions.PERMISSION_VALUES);
+    expect(frontend.permissions.PERMISSIONS.map((p: { value: string }) => p.value)).toEqual(backend.permissions.PERMISSION_VALUES);
   });
 
   it("give each role the same defaults", () => {
@@ -90,7 +91,7 @@ describe('item IDs', () => {
 });
 
 describe('sorts and filters', () => {
-  const values = (options) => options.map((o) => o.value).filter(Boolean).sort();
+  const values = (options: { value: string }[]) => options.map((o) => o.value).filter(Boolean).sort();
 
   it('offer only the item sorts the API accepts', () => {
     const accepted = Object.keys(backend.filters.SORTS).sort();
