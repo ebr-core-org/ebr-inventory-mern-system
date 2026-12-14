@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { applyParamChanges } from './params'
 
-const apply = (query, changes) => applyParamChanges(new URLSearchParams(query), changes).toString()
+const apply = (query: string, changes: Parameters<typeof applyParamChanges>[1]) => applyParamChanges(new URLSearchParams(query), changes).toString()
 
 describe('applyParamChanges (list pages keep their filters in the URL)', () => {
   it('sets a value', () => {
@@ -21,7 +21,8 @@ describe('applyParamChanges (list pages keep their filters in the URL)', () => {
   })
 
   it('drops empty values inside a list', () => {
-    expect(apply('', { brand: ['A', '', null, 'B'] })).toBe('brand=A&brand=B')
+    // A null that slipped into a list (the type doesn't allow it; the code still copes).
+    expect(apply('', { brand: ['A', '', null, 'B'] as string[] })).toBe('brand=A&brand=B')
   })
 
   it('applies several changes at once', () => {

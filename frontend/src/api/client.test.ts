@@ -1,3 +1,4 @@
+import type { InternalAxiosRequestConfig } from 'axios'
 import { afterEach, describe, expect, it } from 'vitest'
 import api, { cleanParams, setRequestCostCenter } from './client'
 
@@ -16,7 +17,8 @@ describe('cleanParams', () => {
 
 describe('the X-Cost-Center header', () => {
   // The request interceptor, run on its own (no request is sent).
-  const prepare = (headers = {}) => api.interceptors.request.handlers[0].fulfilled({ headers }).headers
+  const prepare = (headers = {}) =>
+    (api.interceptors.request.handlers![0].fulfilled({ headers } as InternalAxiosRequestConfig) as InternalAxiosRequestConfig).headers
 
   it('is the cost center the pages show', () => {
     setRequestCostCenter('carlota')

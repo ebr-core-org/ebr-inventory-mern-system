@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isBackwards, isValidRange, rangePeriod } from './dateRange'
+import { type DateRange, isBackwards, isValidRange, rangePeriod } from './dateRange'
 
 describe('isBackwards', () => {
   it('is true only when both dates are set and From is after To', () => {
@@ -16,7 +16,7 @@ describe('isBackwards', () => {
 })
 
 describe('isValidRange', () => {
-  it.each([
+  it.each<[DateRange, boolean]>([
     [{ mode: 'day', from: '2026-11-20', to: '' }, true],
     [{ mode: 'day', from: '', to: '2026-11-20' }, false],
     [{ mode: 'range', from: '2026-11-01', to: '2026-11-20' }, true],

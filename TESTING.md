@@ -37,7 +37,7 @@ Run a single file with `npx vitest run path/to/file.test.js`, or only the tests 
 | Backend unit | `backend/test/unit/**` (mirrors `src/`) | Pure logic: parsers, the ledger walk (`walkLedger`), permissions, Excel helpers |
 | Backend integration | `backend/test/integration/*.test.js` | A feature over HTTP: request → database → response, with real transactions |
 | Contract | `backend/test/unit/contract.test.js` | Rules that exist in both apps (permissions, cost centers, sorts, item IDs, limits) |
-| Frontend | next to the file: `src/**/X.test.js(x)` | Utils and modules (`*.test.js`), screens (`*.test.jsx`) |
+| Frontend | next to the file: `src/**/X.test.ts(x)` | Utils and modules (`*.test.ts`), screens (`*.test.tsx`) |
 
 ### Backend integration test pattern
 
@@ -101,9 +101,9 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
 
 ## TypeScript
 
-The code is moving from JavaScript to TypeScript **one file at a time**. `.js`/`.jsx` and `.ts`/`.tsx` files live side by side (`allowJs` in each `tsconfig.json`).
+The code is moving from JavaScript to TypeScript **one file at a time**. The frontend is done: everything in `frontend/src` and `frontend/test` is TypeScript, and only the tool configs at its root (vite, vitest, eslint) are JavaScript. In the backend, `.js` and `.ts` files still live side by side (`allowJs` in `backend/tsconfig.json`).
 
-- Only `.ts`/`.tsx` files are type-checked, in strict mode. `.js` files are left alone (`checkJs: false`).
+- Only `.ts`/`.tsx` files are type-checked, in strict mode. Backend `.js` files are left alone (`checkJs: false`).
 - `npm run typecheck` (in `backend/` or `frontend/`) runs `tsc`, which only checks and never writes files. Vite still builds the frontend.
 - A conversion PR renames files and adds types, with **no logic changes**. Refactors go in their own PR.
 - If a type is unclear, use `any` with a `// TODO(ts)` comment rather than changing runtime code to please the compiler.
