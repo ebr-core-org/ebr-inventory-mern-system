@@ -2,9 +2,9 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { parseBisNumber, parseBrrNumber, bisRegex } = require('../../../src/controllers/transactions.controller');
-const { parseItemFields } = require('../../../src/controllers/items.controller');
-const { parsePermissions, parseCostCenters } = require('../../../src/controllers/users.controller');
+const { parseBisNumber, parseBrrNumber, bisRegex } = require('../../../src/controllers/transactions.controller') as typeof import('../../../src/controllers/transactions.controller');
+const { parseItemFields } = require('../../../src/controllers/items.controller') as typeof import('../../../src/controllers/items.controller');
+const { parsePermissions, parseCostCenters } = require('../../../src/controllers/users.controller') as typeof import('../../../src/controllers/users.controller');
 
 describe('parseBisNumber / parseBrrNumber', () => {
   it.each(['92479', 'BIS-92479', 'BIS# 92479', 'bis #92479', '#92479', 'BIS NO. 92479', ' BIS:92479 '])(

@@ -2,9 +2,9 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const Item = require('../../../src/models/Item');
-const { openingEntry, LEDGER_ORDER } = require('../../../src/models/Transaction');
-const { lineQuantities } = require('../../../src/models/StockTransfer');
+const Item = require('../../../src/models/Item') as typeof import('../../../src/models/Item');
+const { openingEntry, LEDGER_ORDER } = require('../../../src/models/Transaction') as typeof import('../../../src/models/Transaction');
+const { lineQuantities } = require('../../../src/models/StockTransfer') as typeof import('../../../src/models/StockTransfer');
 
 describe('Item.normalize', () => {
   it('trims, collapses spaces and uppercases', () => {

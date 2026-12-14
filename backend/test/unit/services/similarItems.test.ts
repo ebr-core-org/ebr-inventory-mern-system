@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { similarity } = require('../../../src/services/similarItems.service');
+const { similarity } = require('../../../src/services/similarItems.service') as typeof import('../../../src/services/similarItems.service');
 
 // findSimilarItems keeps matches scoring 0.55 or more.
 const MIN_SCORE = 0.55;

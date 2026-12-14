@@ -1,8 +1,10 @@
 import { createRequire } from 'node:module';
+import type { Types } from 'mongoose';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { diff, describe: describeItem, itemTarget } = require('../../../src/services/audit.service');
+type ObjectId = Types.ObjectId;
+const { diff, describe: describeItem, itemTarget } = require('../../../src/services/audit.service') as typeof import('../../../src/services/audit.service');
 
 describe('diff', () => {
   it('lists only the fields that changed', () => {
@@ -33,7 +35,8 @@ describe('item labels', () => {
   });
 
   it('puts the item ID first in the audit target', () => {
-    expect(itemTarget({ _id: 'abc', itemId: 'ITM-00012', code: 'OIL', brand: 'SHELL' })).toEqual({
+    // A plain string id stands in for the ObjectId: the target keeps whatever it is given.
+    expect(itemTarget({ _id: 'abc' as unknown as ObjectId, itemId: 'ITM-00012', code: 'OIL', brand: 'SHELL' })).toEqual({
       type: 'item',
       id: 'abc',
       label: 'ITM-00012 · OIL · SHELL',

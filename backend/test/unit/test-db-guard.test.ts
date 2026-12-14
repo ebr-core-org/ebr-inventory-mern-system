@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { assertLocalUri } = require('../helpers/db');
+const { assertLocalUri } = require('../helpers/db') as typeof import('../helpers/db');
 
 // The only thing between the test suite and the production database: keep this test.
 describe('test database guard', () => {

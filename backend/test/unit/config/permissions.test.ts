@@ -2,14 +2,14 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { can, defaultPermissions, isPermission, PERMISSION_VALUES } = require('../../../src/config/permissions');
+const { can, defaultPermissions, isPermission, PERMISSION_VALUES } = require('../../../src/config/permissions') as typeof import('../../../src/config/permissions');
 const {
   userCostCenters,
   costCenterFileName,
   costCenterLabel,
   isCostCenter,
   COST_CENTER_VALUES,
-} = require('../../../src/config/costCenters');
+} = require('../../../src/config/costCenters') as typeof import('../../../src/config/costCenters');
 
 describe('can', () => {
   it('lets admins do everything', () => {
