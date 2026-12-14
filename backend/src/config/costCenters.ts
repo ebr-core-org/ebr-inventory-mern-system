@@ -11,7 +11,7 @@ export const COST_CENTERS: { value: CostCenter; label: string }[] = [
 ];
 export const COST_CENTER_VALUES = COST_CENTERS.map((c) => c.value);
 
-// Where data saved before cost centers existed belongs (scripts/migrate-cost-centers.js).
+// Where data saved before cost centers existed belongs (scripts/migrate-cost-centers.ts).
 export const DEFAULT_COST_CENTER: CostCenter = 'servitek';
 
 export const isCostCenter = (value: unknown): value is CostCenter => (COST_CENTER_VALUES as unknown[]).includes(value);
@@ -28,7 +28,7 @@ export const costCenterFileName = (value: string) =>
 
 // The cost centers a user may work in. Admins: every one. Everyone else: the ones an admin
 // assigned (costCenters), or the single costCenter on accounts saved before that
-// (scripts/migrate-user-cost-centers.js moves them over). Keep in step with frontend utils/costCenters.ts.
+// (scripts/migrate-user-cost-centers.ts moves them over). Keep in step with frontend utils/costCenters.ts.
 interface CostCenterUser {
   role?: string;
   costCenters?: string[] | null;

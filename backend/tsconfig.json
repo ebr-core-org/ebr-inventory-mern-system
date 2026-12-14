@@ -1,14 +1,14 @@
 {
-  // TypeScript is added one file at a time (see TESTING.md, "TypeScript").
-  // This config only checks (npm run typecheck): .js files are not type-checked (checkJs: false);
-  // every .ts file is checked in strict mode. tsconfig.build.json compiles the app for production.
+  // Everything here is TypeScript, checked in strict mode (npm run typecheck): the app, server.ts
+  // and the scripts. Tests have their own check (test/tsconfig.json). This config only checks;
+  // tsconfig.build.json compiles the app for production.
   "compilerOptions": {
     "target": "ES2022",
+    // Node 22 has ES2023 (e.g. Array.prototype.findLastIndex). Types only: emit stays ES2022.
+    "lib": ["ES2023"],
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "types": ["node"],
-    "allowJs": true,
-    "checkJs": false,
     "strict": true,
     "noEmit": true,
     "esModuleInterop": true,

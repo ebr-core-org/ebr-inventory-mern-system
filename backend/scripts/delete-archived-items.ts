@@ -3,16 +3,16 @@
 // batch out slips (a slip left with no lines is deleted too). Audit log entries are kept.
 // Items on a stock transfer are skipped: the other cost center's half needs them.
 //
-//   node scripts/delete-archived-items.js <cost-center> --expect-db=<database name>                   preview, changes nothing
-//   node scripts/delete-archived-items.js <cost-center> --expect-db=<database name> --confirm=<code>  deletes
+//   npx tsx scripts/delete-archived-items.ts <cost-center> --expect-db=<database name>                   preview, changes nothing
+//   npx tsx scripts/delete-archived-items.ts <cost-center> --expect-db=<database name> --confirm=<code>  deletes
 //
 // The preview prints the code. It stands for the exact records listed, so if any of them changed
 // since, nothing is deleted. Full copies of the records are saved to scripts/output/ first.
 // Back up the database too (mongodump).
-const crypto = require('crypto');
-const fs = require('fs');
-const path = require('path');
-const mongoose = require('mongoose');
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
+import mongoose, { type ClientSession } from 'mongoose';
 
 // Run as a script: never create collections or indexes, so a preview only reads. Must be set
 // before the models load.
@@ -21,34 +21,37 @@ if (require.main === module) {
   mongoose.set('autoCreate', false);
 }
 
-const connectDB = require('../src/config/db');
-const Item = require('../src/models/Item');
-const Transaction = require('../src/models/Transaction');
-const ReceivingReport = require('../src/models/ReceivingReport');
-const StockTransfer = require('../src/models/StockTransfer');
-const { COST_CENTER_VALUES, isCostCenter, costCenterLabel } = require('../src/config/costCenters');
+const connectDB = require('../src/config/db') as typeof import('../src/config/db');
+const Item = require('../src/models/Item') as typeof import('../src/models/Item');
+const Transaction = require('../src/models/Transaction') as typeof import('../src/models/Transaction');
+const ReceivingReport = require('../src/models/ReceivingReport') as typeof import('../src/models/ReceivingReport');
+const StockTransfer = require('../src/models/StockTransfer') as typeof import('../src/models/StockTransfer');
+const { COST_CENTER_VALUES, isCostCenter, costCenterLabel } = require('../src/config/costCenters') as typeof import('../src/config/costCenters');
 
 const { EJSON } = mongoose.mongo.BSON;
-const USAGE = `Usage: node scripts/delete-archived-items.js <${COST_CENTER_VALUES.join('|')}> --expect-db=<database name> [--confirm=<code>]`;
+type CostCenter = import('../src/config/costCenters').CostCenter;
+type Plan = Awaited<ReturnType<typeof planDeletion>>;
+const USAGE = `Usage: npx tsx scripts/delete-archived-items.ts <${COST_CENTER_VALUES.join('|')}> --expect-db=<database name> [--confirm=<code>]`;
 
-const dayText = (date) => new Date(date).toISOString().slice(0, 10);
-const toText = (value, indent) => EJSON.stringify(value, null, indent, { relaxed: false });
+const dayText = (date: Date | string | number) => new Date(date).toISOString().slice(0, 10);
+const toText = (value: unknown, indent?: number) => EJSON.stringify(value, null, indent, { relaxed: false });
 
-function parseArgs(argv) {
+function parseArgs(argv: string[]) {
   const [costCenter, ...rest] = argv;
   if (!isCostCenter(costCenter)) throw new Error(`The first argument must be a cost center.\n${USAGE}`);
-  const args = { costCenter };
+  const args: { costCenter: CostCenter; expectDb?: string; confirm?: string } = { costCenter };
   for (const arg of rest) {
     const match = arg.match(/^--(expect-db|confirm)=(.+)$/);
     if (!match) throw new Error(`Unknown argument "${arg}".\n${USAGE}`);
     args[match[1] === 'confirm' ? 'confirm' : 'expectDb'] = match[2].trim();
   }
   if (!args.expectDb) throw new Error(`--expect-db is required (the database name you mean to change).\n${USAGE}`);
-  return args;
+  // Checked above: expectDb is set.
+  return args as typeof args & { expectDb: string };
 }
 
 // Refuses to go on unless connected to the database named on the command line.
-function assertDatabase(expectDb) {
+function assertDatabase(expectDb: string) {
   const actual = mongoose.connection.name;
   if (actual !== expectDb) {
     throw new Error(`Connected to database "${actual}", but --expect-db is "${expectDb}". Nothing was changed.`);
@@ -56,7 +59,7 @@ function assertDatabase(expectDb) {
 }
 
 // Everything that would be deleted or changed, as full documents. Only reads.
-async function planDeletion(costCenter, session = null) {
+async function planDeletion(costCenter: CostCenter, session: ClientSession | null = null) {
   const archived = await Item.find({ costCenter, archivedAt: { $ne: null } }).sort({ _id: 1 }).session(session).lean();
   const archivedIds = archived.map((item) => item._id);
 
@@ -89,20 +92,20 @@ async function planDeletion(costCenter, session = null) {
   return { costCenter, items, skipped, transactions, slips, emptied, code };
 }
 
-function printPlan(plan) {
-  const entriesOf = new Map();
-  const reserved = new Set();
+function printPlan(plan: Plan) {
+  const entriesOf = new Map<string, number>();
+  const reserved = new Set<string>();
   for (const entry of plan.transactions) {
     const id = String(entry.item);
     entriesOf.set(id, (entriesOf.get(id) ?? 0) + 1);
     if (entry.type === 'RESERVE') reserved.add(id);
   }
-  const row = (item) => ({
+  const row = (item: Plan['items'][number]) => ({
     'Item ID': item.itemId ?? '(no ID)',
     Description: [item.code, item.brand, item.typeDesign].filter(Boolean).join(' · '),
     Balance: item.balance,
     Transactions: entriesOf.get(String(item._id)) ?? 0,
-    Archived: dayText(item.archivedAt),
+    Archived: dayText(item.archivedAt!), // archived items only
   });
 
   console.log(`\n${costCenterLabel(plan.costCenter)} · archived items to delete: ${plan.items.length}`);
@@ -132,7 +135,7 @@ function printPlan(plan) {
 }
 
 // Full copies of every record the deletion removes or changes, to put back if needed.
-function saveBackup(plan, dir = path.join(__dirname, 'output')) {
+function saveBackup(plan: Plan, dir = path.join(__dirname, 'output')) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, `delete-archived-items-${plan.costCenter}-${new Date().toISOString().replace(/[:.]/g, '-')}.json`);
   const { costCenter, code, items, transactions, slips } = plan;
@@ -142,7 +145,7 @@ function saveBackup(plan, dir = path.join(__dirname, 'output')) {
 }
 
 // Deletes what `code` stands for, all or nothing.
-async function applyDeletion(costCenter, code) {
+async function applyDeletion(costCenter: CostCenter, code: string) {
   return mongoose.connection.transaction(async (session) => {
     const plan = await planDeletion(costCenter, session);
     if (plan.code !== code) {
@@ -150,7 +153,7 @@ async function applyDeletion(costCenter, code) {
     }
     const itemIds = plan.items.map((item) => item._id);
     const emptiedIds = plan.emptied.map((slip) => slip._id);
-    const expect = (what, actual, expected) => {
+    const expect = (what: string, actual: number, expected: number) => {
       if (actual !== expected) throw new Error(`Expected ${expected} ${what} but matched ${actual}. Nothing was deleted.`);
     };
 
@@ -214,4 +217,4 @@ if (require.main === module) {
     .finally(() => mongoose.disconnect());
 }
 
-module.exports = { parseArgs, assertDatabase, planDeletion, saveBackup, applyDeletion };
+export { parseArgs, assertDatabase, planDeletion, saveBackup, applyDeletion };

@@ -35,7 +35,7 @@ export const defaultPermissions = (role: string): Permission[] => [...(ROLE_DEFA
 export const isPermission = (value: unknown): value is Permission => (PERMISSION_VALUES as unknown[]).includes(value);
 
 // Accounts saved before permissions existed have none stored and get their role's defaults
-// (until scripts/migrate-permissions.js runs).
+// (until scripts/migrate-permissions.ts runs).
 interface PermissionUser {
   role?: string;
   permissions?: string[] | null;

@@ -1,9 +1,9 @@
 // One-time move to several cost centers per user: every warehouse user and encoder's single
 // costCenter becomes costCenters: [costCenter], so no one gains or loses access. Admins have
 // none (they switch between all). Safe to re-run: accounts that have costCenters are left alone.
-const mongoose = require('mongoose');
-const connectDB = require('../src/config/db');
-const User = require('../src/models/User');
+import mongoose from 'mongoose';
+import connectDB from '../src/config/db';
+import User from '../src/models/User';
 
 async function main() {
   await connectDB();
