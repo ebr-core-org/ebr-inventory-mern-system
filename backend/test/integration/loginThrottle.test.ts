@@ -2,8 +2,8 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const db = require('../helpers/db');
-const { lockRemaining, recordFailure, clearFailures } = require('../../src/services/loginThrottle.service');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { lockRemaining, recordFailure, clearFailures } = require('../../src/services/loginThrottle.service') as typeof import('../../src/services/loginThrottle.service');
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
@@ -17,9 +17,9 @@ afterEach(() => vi.useRealTimers());
 
 const MINUTE = 60 * 1000;
 const IP = '10.0.0.5';
-const later = (ms) => vi.setSystemTime(new Date(Date.now() + ms));
+const later = (ms: number) => vi.setSystemTime(new Date(Date.now() + ms));
 
-async function fail(times, userId = 'juan', ip = IP) {
+async function fail(times: number, userId = 'juan', ip = IP) {
   let result;
   for (let i = 0; i < times; i++) result = await recordFailure(userId, ip);
   return result;
@@ -46,7 +46,7 @@ describe('login throttle', () => {
   it('doubles the wait after each lockout, up to 15 minutes', async () => {
     const waits = [];
     for (let i = 0; i < 6; i++) {
-      waits.push((await fail(3)).lockedMs / MINUTE);
+      waits.push((await fail(3))!.lockedMs / MINUTE);
       later(16 * MINUTE);
     }
     expect(waits).toEqual([1, 2, 4, 8, 15, 15]);
@@ -56,7 +56,7 @@ describe('login throttle', () => {
     for (let i = 0; i < 9; i++) await fail(1, `user${i}`);
     expect(await lockRemaining('someone-new', IP)).toBe(0);
 
-    expect((await fail(1, 'user9')).lockedMs).toBe(MINUTE);
+    expect((await fail(1, 'user9'))!.lockedMs).toBe(MINUTE);
     expect(await lockRemaining('someone-new', IP)).toBe(MINUTE);
     expect(await lockRemaining('someone-new', '10.0.0.6')).toBe(0);
   });

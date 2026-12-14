@@ -2,20 +2,20 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const request = require('supertest');
-const jwt = require('jsonwebtoken');
-const app = require('../../src/app');
-const db = require('../helpers/db');
-const { PASSWORD, createUser, authCookie } = require('../helpers/factories');
-const User = require('../../src/models/User');
-const AuditLog = require('../../src/models/AuditLog');
-const { jwtSecret } = require('../../src/config/env');
+const request = require('supertest') as typeof import('supertest');
+const jwt = require('jsonwebtoken') as typeof import('jsonwebtoken');
+const app = require('../../src/app') as typeof import('../../src/app');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { PASSWORD, createUser, authCookie } = require('../helpers/factories') as typeof import('../helpers/factories');
+const User = require('../../src/models/User') as typeof import('../../src/models/User');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+const { jwtSecret } = require('../../src/config/env') as typeof import('../../src/config/env');
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 beforeEach(() => db.clearDb());
 
-const login = (userId, password = PASSWORD) => request(app).post('/api/auth/login').send({ userId, password });
+const login = (userId: string, password = PASSWORD) => request(app).post('/api/auth/login').send({ userId, password });
 
 describe('POST /api/auth/login', () => {
   it('signs in with a case-insensitive ID and sets an httpOnly session cookie', async () => {
@@ -38,7 +38,7 @@ describe('POST /api/auth/login', () => {
 
     await login('juan');
 
-    expect((await User.findById(user._id)).lastLoginAt).toBeInstanceOf(Date);
+    expect((await User.findById(user._id))!.lastLoginAt).toBeInstanceOf(Date);
     expect(await AuditLog.countDocuments({ action: 'auth.login' })).toBe(1);
   });
 

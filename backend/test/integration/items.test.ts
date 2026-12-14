@@ -1,23 +1,26 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, inject } from 'vitest';
+import type { Types } from 'mongoose';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const ExcelJS = require('exceljs');
-const db = require('../helpers/db');
-const { createUser } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const ItemImport = require('../../src/models/ItemImport');
-const AuditLog = require('../../src/models/AuditLog');
-const { recalculateItem } = require('../../src/services/balance.service');
+const ExcelJS = require('exceljs') as typeof import('exceljs');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const ItemImport = require('../../src/models/ItemImport') as typeof import('../../src/models/ItemImport');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+const { recalculateItem } = require('../../src/services/balance.service') as typeof import('../../src/services/balance.service');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
 // "Today" is Nov 28, 2026 in Manila. Only Date is faked.
-let admin;
-let encoder;
+let admin: TestUser;
+let encoder: TestUser;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-28T10:00:00+08:00'));
@@ -27,10 +30,10 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const day = (text) => new Date(`${text}T00:00:00.000Z`);
-const newItem = (body, user = encoder) =>
+const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
+const newItem = (body: object, user = encoder) =>
   as(user).post('/api/items', { category: 'TUBES', code: '2.25-17', brand: 'IZUMI', typeDesign: 'TUBE', ...body });
-const openingOf = (item) => Transaction.findOne({ item: item._id, isBalanceForwarded: true }).lean();
+const openingOf = (item: { _id: Types.ObjectId | string }) => Transaction.findOne({ item: item._id, isBalanceForwarded: true }).lean();
 
 describe('POST /api/items (Add Item)', () => {
   it('gives each new item the next item ID', async () => {
@@ -93,13 +96,13 @@ describe('POST /api/items (Add Item)', () => {
 });
 
 describe('PATCH /api/items/:id (Edit Item)', () => {
-  let item;
+  let item: ItemDoc;
   beforeEach(async () => {
     ({ item } = (await newItem({ balanceForwarded: 10, balanceForwardedDate: '2026-11-01' })).body);
     await Transaction.create({ item: item._id, date: day('2026-11-10'), type: 'OUT', quantity: 4 });
     await recalculateItem(item._id);
   });
-  const edit = (body) => as(admin).patch(`/api/items/${item._id}`, { category: 'TUBES', code: '2.25-17', brand: 'IZUMI', typeDesign: 'TUBE', ...body });
+  const edit = (body: object) => as(admin).patch(`/api/items/${item._id}`, { category: 'TUBES', code: '2.25-17', brand: 'IZUMI', typeDesign: 'TUBE', ...body });
 
   it('rewrites the opening entry and re-runs the ledger when the balance forwarded changes', async () => {
     const res = await edit({ balanceForwarded: 15 });
@@ -132,7 +135,7 @@ describe('PATCH /api/items/:id (Edit Item)', () => {
   it('records only the fields that changed', async () => {
     await edit({ balanceForwarded: 10, lowStockThreshold: 3 });
     const log = await AuditLog.findOne({ action: 'item.update' }).lean();
-    expect(Object.keys(log.changes)).toEqual(['lowStockThreshold']);
+    expect(Object.keys(log!.changes)).toEqual(['lowStockThreshold']);
   });
 
   // Current behaviour, pinned: Edit Item replaces the whole form (the app always sends every
@@ -161,7 +164,7 @@ describe('PATCH /api/items/:id (Edit Item)', () => {
 });
 
 describe('archive, restore and the Correct balance mark', () => {
-  let item;
+  let item: ItemDoc;
   beforeEach(async () => {
     ({ item } = (await newItem({ balanceForwarded: 5 })).body);
   });
@@ -169,12 +172,12 @@ describe('archive, restore and the Correct balance mark', () => {
   it('archives and restores once, logging only real changes', async () => {
     await as(admin).delete(`/api/items/${item._id}`);
     await as(admin).delete(`/api/items/${item._id}`);
-    expect((await Item.findById(item._id)).archivedAt).toBeInstanceOf(Date);
+    expect((await Item.findById(item._id))!.archivedAt).toBeInstanceOf(Date);
     expect(await Transaction.countDocuments({ item: item._id })).toBe(1); // ledger kept
 
     await as(admin).post(`/api/items/${item._id}/restore`);
     await as(admin).post(`/api/items/${item._id}/restore`);
-    expect((await Item.findById(item._id)).archivedAt).toBeNull();
+    expect((await Item.findById(item._id))!.archivedAt).toBeNull();
 
     expect(await AuditLog.countDocuments({ action: 'item.archive' })).toBe(1);
     expect(await AuditLog.countDocuments({ action: 'item.restore' })).toBe(1);
@@ -194,7 +197,7 @@ describe('archive, restore and the Correct balance mark', () => {
     const res = await as(admin).post(`/api/items/${item._id}/balance-check`);
 
     expect(res.status).toBe(200);
-    expect((await Item.findById(item._id)).balanceCheck).toMatchObject({ on: day('2026-11-28'), balance: 5 });
+    expect((await Item.findById(item._id))!.balanceCheck).toMatchObject({ on: day('2026-11-28'), balance: 5 });
   });
 
   it('archives a picked batch, and refuses an unknown action or too many items', async () => {
@@ -209,18 +212,18 @@ describe('archive, restore and the Correct balance mark', () => {
 });
 
 // An .xlsx in the Summary Report format, built in memory. rows[0] is the header.
-async function xlsx(rows) {
+async function xlsx(rows: unknown[][]) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('Summary Report');
   rows.forEach((row) => sheet.addRow(row));
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 const HEADER = ['ITEM DESCRIPTION', 'BRAND NAME', 'TYPE / DESIGN', 'ENDING BALANCE AS OF NOVEMBER 20, 2026', 'DATE'];
-const upload = (file, user = admin) =>
+const upload = (file: Buffer, user = admin) =>
   as(user).post('/api/items/import', file).set('Content-Type', 'application/octet-stream').set('X-File-Name', 'stock%20nov.xlsx');
 
 describe('POST /api/items/import', () => {
-  let file;
+  let file: Buffer;
   beforeEach(async () => {
     file = await xlsx([
       HEADER,
@@ -252,7 +255,7 @@ describe('POST /api/items/import', () => {
       ['IN', 12, '2026-11-20'], // the "as of" date
     ]);
     const log = await AuditLog.findOne({ action: 'item.import' }).lean();
-    expect(log.details).toMatchObject({ fileName: 'stock nov.xlsx', added: 3, skippedDuplicates: 1, invalid: 1 });
+    expect(log!.details).toMatchObject({ fileName: 'stock nov.xlsx', added: 3, skippedDuplicates: 1, invalid: 1 });
   });
 
   // The import fills in each item's balance and ledger fields itself instead of running the ledger:
@@ -262,7 +265,7 @@ describe('POST /api/items/import', () => {
 
     for (const imported of await Item.find().lean()) {
       const entries = await Transaction.find({ item: imported._id }).lean();
-      const recalculated = (await recalculateItem(imported._id)).toObject();
+      const recalculated = (await recalculateItem(imported._id))!.toObject();
       const after = await Transaction.find({ item: imported._id }).lean();
 
       expect(imported.balance, imported.code).toBe(recalculated.balance);
@@ -276,7 +279,7 @@ describe('POST /api/items/import', () => {
   it('skips items that already exist, archived ones included', async () => {
     await upload(file);
     const tire = await Item.findOne({ code: '185/65 R14' });
-    await as(admin).delete(`/api/items/${tire._id}`);
+    await as(admin).delete(`/api/items/${tire!._id}`);
 
     const res = await upload(file);
 
@@ -300,7 +303,7 @@ describe('undoing an import', () => {
     await upload(await xlsx([HEADER, ['TIRE A', 'X', 'TIRE', 5, ''], ['TIRE B', 'X', 'TIRE', 2, '']]));
   });
   const latest = async () => (await as(admin).get('/api/items/imports/latest')).body.import;
-  const undo = (id) => as(admin).post(`/api/items/imports/${id}/undo`);
+  const undo = (id: string) => as(admin).post(`/api/items/imports/${id}/undo`);
 
   it('removes the items it added with their opening entries', async () => {
     const found = await latest();
@@ -333,7 +336,7 @@ describe('undoing an import', () => {
 
   it('is refused once an imported item has had a transaction', async () => {
     const tire = await Item.findOne({ code: 'TIRE A' });
-    await Transaction.create({ item: tire._id, date: day('2026-11-25'), type: 'OUT', quantity: 1 });
+    await Transaction.create({ item: tire!._id, date: day('2026-11-25'), type: 'OUT', quantity: 1 });
 
     const res = await undo((await latest())._id);
 
@@ -342,13 +345,13 @@ describe('undoing an import', () => {
       "Can't undo this import: 1 of its items has transactions since (ITM-00001). Roll those back first, or archive the items instead.",
     );
     expect(await Item.countDocuments()).toBe(2);
-    expect((await ItemImport.findOne()).undoneAt).toBeNull();
+    expect((await ItemImport.findOne())!.undoneAt).toBeNull();
   });
 
   it('is refused once an imported item is on a receiving report', async () => {
     const tire = await Item.findOne({ code: 'TIRE B' });
     const clerk = await createUser({ permissions: ['addTransactions'] });
-    await as(clerk).post('/api/receiving-reports', { date: '2026-11-25', lines: [{ itemId: tire.id, quantity: 1 }] });
+    await as(clerk).post('/api/receiving-reports', { date: '2026-11-25', lines: [{ itemId: tire!.id, quantity: 1 }] });
 
     expect((await undo((await latest())._id)).status).toBe(409);
   });

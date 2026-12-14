@@ -2,11 +2,11 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const request = require('supertest');
-const mongoose = require('mongoose');
-const app = require('../../src/app');
-const db = require('../helpers/db');
-const { PASSWORD, createUser, authCookie } = require('../helpers/factories');
+const request = require('supertest') as typeof import('supertest');
+const mongoose = require('mongoose') as typeof import('mongoose');
+const app = require('../../src/app') as typeof import('../../src/app');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { PASSWORD, createUser, authCookie } = require('../helpers/factories') as typeof import('../helpers/factories');
 
 // Proves the test setup itself: in-memory replica set, transactions, the API and signing in.
 beforeAll(() => db.connect(inject('mongoUri')));

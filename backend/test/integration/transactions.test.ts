@@ -1,22 +1,24 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, inject } from 'vitest';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const request = require('supertest');
-const app = require('../../src/app');
-const db = require('../helpers/db');
-const { createUser, authCookie } = require('../helpers/factories');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const AuditLog = require('../../src/models/AuditLog');
+const request = require('supertest') as typeof import('supertest');
+const app = require('../../src/app') as typeof import('../../src/app');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser, authCookie } = require('../helpers/factories') as typeof import('../helpers/factories');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
 // "Today" is Nov 28, 2026 in Manila for every test. Only Date is faked.
-let admin;
-let clerk;
-let item;
+let admin: TestUser;
+let clerk: TestUser;
+let item: ItemDoc;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-28T10:00:00+08:00'));
@@ -27,21 +29,21 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const as = (user) => ({
-  get: (path) => request(app).get(path).set('Cookie', authCookie(user)),
-  post: (path, body) => request(app).post(path).set('Cookie', authCookie(user)).send(body),
-  patch: (path, body) => request(app).patch(path).set('Cookie', authCookie(user)).send(body),
-  delete: (path) => request(app).delete(path).set('Cookie', authCookie(user)),
+const as = (user: TestUser) => ({
+  get: (path: string) => request(app).get(path).set('Cookie', authCookie(user)),
+  post: (path: string, body?: object) => request(app).post(path).set('Cookie', authCookie(user)).send(body),
+  patch: (path: string, body?: object) => request(app).patch(path).set('Cookie', authCookie(user)).send(body),
+  delete: (path: string) => request(app).delete(path).set('Cookie', authCookie(user)),
 });
 
 // Adds an entry through the API as the clerk and returns the saved transaction.
-async function add(type, quantity, date = '2026-11-20', extra = {}) {
+async function add(type: string, quantity: number, date = '2026-11-20', extra = {}) {
   const res = await as(clerk).post('/api/transactions', { itemId: item.id, date, type, quantity, ...extra });
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   return res.body.transaction;
 }
-const balance = async () => (await Item.findById(item._id)).balance;
-const day = (text) => new Date(`${text}T00:00:00.000Z`);
+const balance = async () => (await Item.findById(item._id))!.balance;
+const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
 
 describe('POST /api/transactions (Add Transaction)', () => {
   it('saves IN and OUT entries and updates the balance', async () => {
@@ -73,7 +75,7 @@ describe('POST /api/transactions (Add Transaction)', () => {
     const later = await add('OUT', 4, '2026-11-20');
     await add('OUT', 1, '2026-11-15'); // entered after, dated before
 
-    expect((await Transaction.findById(later._id)).endingBalance).toBe(5);
+    expect((await Transaction.findById(later._id))!.endingBalance).toBe(5);
   });
 
   it('allows going below zero (more out than on hand)', async () => {
@@ -91,8 +93,8 @@ describe('POST /api/transactions (Add Transaction)', () => {
   it('writes an audit entry', async () => {
     await add('IN', 5);
     const log = await AuditLog.findOne({ action: 'transaction.create' }).lean();
-    expect(log.details).toMatchObject({ type: 'IN', quantity: 5 });
-    expect(log.costCenter).toBe('servitek');
+    expect(log!.details).toMatchObject({ type: 'IN', quantity: 5 });
+    expect(log!.costCenter).toBe('servitek');
   });
 
   it.each([
@@ -174,7 +176,7 @@ describe('reservations', () => {
 
     expect((await as(carlotaClerk).post(`/api/transactions/${reserve._id}/release`, {})).status).toBe(404);
     expect((await as(carlotaClerk).delete(`/api/transactions/${reserve._id}`)).status).toBe(404);
-    expect((await Transaction.findById(reserve._id)).type).toBe('RESERVE');
+    expect((await Transaction.findById(reserve._id))!.type).toBe('RESERVE');
   });
 });
 
@@ -264,7 +266,7 @@ describe('PATCH /api/transactions/:id (edit)', () => {
     expect(res.body.transaction).toMatchObject({ quantity: 5, endingBalance: 5 });
     expect(res.body.item.balance).toBe(5);
     const log = await AuditLog.findOne({ action: 'transaction.update' }).lean();
-    expect(Object.keys(log.changes).sort()).toEqual(['date', 'quantity']);
+    expect(Object.keys(log!.changes).sort()).toEqual(['date', 'quantity']);
   });
 
   it('switches between IN and OUT', async () => {
@@ -302,7 +304,7 @@ describe('PATCH /api/transactions/:id (edit)', () => {
   });
 
   describe('the balance forwarded', () => {
-    let opening;
+    let opening: InstanceType<typeof Transaction>;
     beforeEach(async () => {
       opening = await Transaction.create({ item: item._id, date: day('2026-11-01'), type: 'IN', quantity: 5, isBalanceForwarded: true });
       await add('OUT', 1, '2026-11-10');

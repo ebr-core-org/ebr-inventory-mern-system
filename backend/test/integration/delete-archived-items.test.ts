@@ -1,33 +1,37 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
+import type { Model as MongooseModel } from 'mongoose';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const fs = require('fs');
-const os = require('os');
-const path = require('path');
-const mongoose = require('mongoose');
-const db = require('../helpers/db');
-const { createUser } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const ReceivingReport = require('../../src/models/ReceivingReport');
-const StockTransfer = require('../../src/models/StockTransfer');
-const { parseArgs, assertDatabase, planDeletion, saveBackup, applyDeletion } = require('../../scripts/delete-archived-items');
+const fs = require('fs') as typeof import('fs');
+const os = require('os') as typeof import('os');
+const path = require('path') as typeof import('path');
+const mongoose = require('mongoose') as typeof import('mongoose');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const ReceivingReport = require('../../src/models/ReceivingReport') as typeof import('../../src/models/ReceivingReport');
+const StockTransfer = require('../../src/models/StockTransfer') as typeof import('../../src/models/StockTransfer');
+const { parseArgs, assertDatabase, planDeletion, saveBackup, applyDeletion } = require('../../scripts/delete-archived-items') as typeof import('../../scripts/delete-archived-items');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
-let admin;
-let active;
-let old;
-let moved;
-let servitekOld;
-let servitekActive;
+let admin: TestUser;
+let active: ItemDoc;
+let old: ItemDoc;
+let moved: ItemDoc;
+let servitekOld: ItemDoc;
+let servitekActive: ItemDoc;
 
-const snapshot = async (Model, filter = {}) => JSON.stringify(await Model.find(filter).sort({ _id: 1 }).lean());
+// Any of the app's models.
+const snapshot = async (Model: MongooseModel<any>, filter = {}) => JSON.stringify(await Model.find(filter).sort({ _id: 1 }).lean());
 const everything = () => Promise.all([Item, Transaction, ReceivingReport, StockTransfer].map((Model) => snapshot(Model)));
-const post = async (costCenter, url, body) => {
+const post = async (costCenter: string, url: string, body: object) => {
   const res = await as(admin, costCenter).post(url, { date: '2026-12-01', ...body });
   expect(res.status).toBe(201);
 };
@@ -42,7 +46,7 @@ beforeEach(async () => {
     { costCenter: 'servitek', itemId: 'ITM-00004', code: 'OLD' },
     { costCenter: 'servitek', itemId: 'ITM-00005', code: 'MOVED' },
   ]);
-  const slip = (costCenter, reportNo, items) =>
+  const slip = (costCenter: string, reportNo: string, items: ItemDoc[]) =>
     post(costCenter, '/api/receiving-reports', {
       reportNo,
       customerName: 'bis# 1',

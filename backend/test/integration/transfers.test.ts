@@ -1,24 +1,26 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const db = require('../helpers/db');
-const { createUser } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const StockTransfer = require('../../src/models/StockTransfer');
-const AuditLog = require('../../src/models/AuditLog');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const StockTransfer = require('../../src/models/StockTransfer') as typeof import('../../src/models/StockTransfer');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
-let admin;
-let clerk; // works in Servitek and Carlota
-let tube; // Servitek
-let tube2; // Carlota
-let tire; // Servitek
-let tire2; // Carlota
+let admin: TestUser;
+let clerk: TestUser; // works in Servitek and Carlota
+let tube: ItemDoc; // Servitek
+let tube2: ItemDoc; // Carlota
+let tire: ItemDoc; // Servitek
+let tire2: ItemDoc; // Carlota
 beforeEach(async () => {
   await db.clearDb();
   admin = await createUser({ role: 'admin', costCenters: undefined });
@@ -31,7 +33,7 @@ beforeEach(async () => {
   ]);
 });
 
-const transfer = (user, body) =>
+const transfer = (user: TestUser, body: object = {}) =>
   as(user).post('/api/transfers', {
     fromCostCenter: 'servitek',
     toCostCenter: 'carlota',
@@ -40,7 +42,7 @@ const transfer = (user, body) =>
     lines: [{ fromItemId: tube.id, toItemId: tube2.id, quantity: 4 }],
     ...body,
   });
-const balanceOf = async (item) => (await Item.findById(item._id)).balance;
+const balanceOf = async (item: ItemDoc) => (await Item.findById(item._id))!.balance;
 const legs = () => Transaction.find({ transfer: { $exists: true } }).sort({ _id: 1 }).lean();
 
 describe('POST /api/transfers', () => {
@@ -150,8 +152,8 @@ describe('rolling back a transfer line', () => {
     await as(admin).post(`/api/transactions/${out._id}/rollback`);
 
     const saved = await StockTransfer.findOne().lean();
-    expect(saved.lines).toHaveLength(1);
-    expect(String(saved.lines[0].fromItem)).toBe(tire.id);
+    expect(saved!.lines).toHaveLength(1);
+    expect(String(saved!.lines[0].fromItem)).toBe(tire.id);
     expect(await Transaction.countDocuments()).toBe(2); // only the tire line's legs are left
     expect(await balanceOf(tube)).toBe(0);
     expect(await balanceOf(tube2)).toBe(0);
@@ -179,8 +181,8 @@ describe('editing a transfer leg', () => {
     const res = await as(admin).patch(`/api/transactions/${out._id}`, { date: '2026-11-22' });
 
     expect(res.status).toBe(200);
-    expect((await Transaction.findById(inLeg._id)).date.toISOString()).toBe('2026-11-22T00:00:00.000Z');
-    expect((await StockTransfer.findById(body.transfer._id)).date.toISOString()).toBe('2026-11-22T00:00:00.000Z');
+    expect((await Transaction.findById(inLeg._id))!.date.toISOString()).toBe('2026-11-22T00:00:00.000Z');
+    expect((await StockTransfer.findById(body.transfer._id))!.date.toISOString()).toBe('2026-11-22T00:00:00.000Z');
     expect(await AuditLog.countDocuments({ action: 'transaction.update', costCenter: 'carlota' })).toBe(1);
   });
 
@@ -192,7 +194,7 @@ describe('editing a transfer leg', () => {
 
     expect(await balanceOf(tube)).toBe(-4);
     expect(await balanceOf(tube2)).toBe(10);
-    const [line] = (await StockTransfer.findById(body.transfer._id)).lines;
+    const [line] = (await StockTransfer.findById(body.transfer._id))!.lines;
     expect([line.outQuantity, line.inQuantity]).toEqual([4, 10]);
   });
 

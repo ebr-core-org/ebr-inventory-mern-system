@@ -1,6 +1,6 @@
 import type { Unit } from '../api/types'
 
-// Limits the server also enforces. The backend contract test (backend/test/unit/contract.test.js)
+// Limits the server also enforces. The backend contract test (backend/test/unit/contract.test.ts)
 // checks they match.
 
 // Item lines on a receiving report, Batch Out slip or stock transfer (backend models/ReceivingReport.js).
