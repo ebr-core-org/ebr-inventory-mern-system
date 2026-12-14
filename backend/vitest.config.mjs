@@ -6,7 +6,7 @@ import { defineConfig } from 'vitest/config';
 //                database: test/helpers/db.js refuses anything but localhost).
 export default defineConfig({
   test: {
-    setupFiles: ['test/setup/env.js', 'test/setup/typescript.js'],
+    setupFiles: ['test/setup/env.ts', 'test/setup/typescript.ts'],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.{js,ts}'],
@@ -22,7 +22,7 @@ export default defineConfig({
         test: {
           name: 'integration',
           include: ['test/integration/**/*.test.{js,ts}'],
-          globalSetup: ['test/setup/globalSetup.js'],
+          globalSetup: ['test/setup/globalSetup.ts'],
           // One worker: every file shares the one in-memory replica set and clears it between tests.
           fileParallelism: false,
           testTimeout: 20000,

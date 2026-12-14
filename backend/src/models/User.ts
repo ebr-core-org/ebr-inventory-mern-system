@@ -30,7 +30,7 @@ const userSchema = new mongoose.Schema(
     // resolveCostCenter and config/costCenters.js userCostCenters).
     costCenters: { type: [{ type: String, enum: COST_CENTER_VALUES }], default: undefined },
     // Before costCenters: the single cost center. Only read on accounts not yet migrated
-    // (scripts/migrate-user-cost-centers.js).
+    // (scripts/migrate-user-cost-centers.ts).
     costCenter: { type: String, enum: [...COST_CENTER_VALUES, null], default: undefined },
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,

@@ -1,0 +1,12 @@
+{
+  // The tests: vitest runs them as ES modules (import.meta, top-level await), so they're checked as
+  // ESM here, unlike the CommonJS app (../tsconfig.json). They load the app with require (see
+  // TESTING.md, "TypeScript"), typed with `typeof import(...)`.
+  "extends": "../tsconfig.json",
+  "compilerOptions": {
+    "module": "Preserve",
+    "moduleResolution": "Bundler",
+    "types": ["node"]
+  },
+  "include": [".", "../src/types"]
+}
