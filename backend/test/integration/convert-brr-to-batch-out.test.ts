@@ -1,38 +1,42 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
+import type { Model as MongooseModel } from 'mongoose';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const db = require('../helpers/db');
-const { createUser } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const { LEDGER_ORDER } = require('../../src/models/Transaction');
-const ReceivingReport = require('../../src/models/ReceivingReport');
-const AuditLog = require('../../src/models/AuditLog');
-const { walkLedger } = require('../../src/services/balance.service');
-const { parseArgs, assertDatabase, planConversion, applyConversion } = require('../../scripts/convert-brr-to-batch-out');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const { LEDGER_ORDER } = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const ReceivingReport = require('../../src/models/ReceivingReport') as typeof import('../../src/models/ReceivingReport');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+const { walkLedger } = require('../../src/services/balance.service') as typeof import('../../src/services/balance.service');
+const { parseArgs, assertDatabase, planConversion, applyConversion } = require('../../scripts/convert-brr-to-batch-out') as typeof import('../../scripts/convert-brr-to-batch-out');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
-let admin;
-let grace;
-let otherCarlota;
-let servitekClerk;
-let tube;
-let tire;
-let servitekTube;
+let admin: TestUser;
+let grace: TestUser;
+let otherCarlota: TestUser;
+let servitekClerk: TestUser;
+let tube: ItemDoc;
+let tire: ItemDoc;
+let servitekTube: ItemDoc;
 const args = { costCenter: 'carlota', from: null, to: null };
 
-const brr = (user, costCenter, body) =>
+const brr = (user: TestUser, costCenter: string, body: object) =>
   as(user, costCenter).post('/api/receiving-reports', { date: '2026-12-01', customerName: 'bis# 1', receivedBy: 'grace', ...body });
-const batchOut = (user, costCenter, body) =>
+const batchOut = (user: TestUser, costCenter: string, body: object) =>
   as(user, costCenter).post('/api/receiving-reports/out', { date: '2026-12-01', customerName: 'bis# 2', releasedBy: 'grace', ...body });
-const balanceOf = async (item) => (await Item.findById(item._id)).balance;
+const balanceOf = async (item: ItemDoc) => (await Item.findById(item._id))!.balance;
 
 // Every document of a collection, for "nothing else changed" checks.
-const snapshot = async (Model, filter = {}) => JSON.stringify(await Model.find(filter).sort({ _id: 1 }).lean());
+// Any of the app's models.
+const snapshot = async (Model: MongooseModel<any>, filter = {}) => JSON.stringify(await Model.find(filter).sort({ _id: 1 }).lean());
 
 beforeEach(async () => {
   await db.clearDb();
@@ -101,7 +105,7 @@ describe('apply', () => {
     entriesAfter.forEach((after, i) => {
       const before = entriesBefore[i];
       for (const field of ['item', 'date', 'quantity', 'customerName', 'createdBy', 'createdAt']) {
-        expect(String(after[field])).toBe(String(before[field]));
+        expect(String(after[field as keyof typeof after])).toBe(String(before[field as keyof typeof before]));
       }
     });
 
@@ -125,7 +129,8 @@ describe('apply', () => {
     expect(await snapshot(Item, { costCenter: 'servitek' })).toBe(servitekItem);
     expect(await snapshot(ReceivingReport, { _id: { $nin: slips.map((s) => s._id) } })).toBe(otherSlips);
     // Other Carlota entries on the same items: only their recalculated running balance may move.
-    const withoutBalance = (json) => JSON.parse(json).map(({ endingBalance, updatedAt, ...rest }) => rest);
+    const withoutBalance = (json: string) =>
+      JSON.parse(json).map(({ endingBalance, updatedAt, ...rest }: Record<string, unknown>) => rest);
     expect(withoutBalance(await snapshot(Transaction, { _id: { $nin: entriesBefore.map((e) => e._id) } }))).toEqual(
       withoutBalance(untouchedEntries),
     );
@@ -133,7 +138,7 @@ describe('apply', () => {
     // One Activity log entry per entry, by the admin, in Carlota.
     const logs = await AuditLog.find({ action: 'transaction.update' }).lean();
     expect(logs).toHaveLength(3);
-    expect(logs.every((l) => l.costCenter === 'carlota' && l.actor.userId === 'boss' && l.changes.type.to === 'OUT')).toBe(true);
+    expect(logs.every((l) => l.costCenter === 'carlota' && l.actor!.userId === 'boss' && l.changes.type.to === 'OUT')).toBe(true);
 
     // The Transaction Report shows them as OUT.
     const report = await as(admin, 'carlota').get('/api/reports/transactions?from=2026-12-01&to=2026-12-01');

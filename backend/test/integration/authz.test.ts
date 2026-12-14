@@ -1,14 +1,15 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const request = require('supertest');
-const app = require('../../src/app');
-const db = require('../helpers/db');
-const { createUser, authCookie } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const User = require('../../src/models/User');
+const request = require('supertest') as typeof import('supertest');
+const app = require('../../src/app') as typeof import('../../src/app');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser, authCookie } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const User = require('../../src/models/User') as typeof import('../../src/models/User');
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
@@ -22,11 +23,11 @@ beforeEach(async () => {
 });
 
 // GET /api/items as `user`, optionally picking a cost center with the X-Cost-Center header.
-function listItems(user, costCenter) {
+function listItems(user: TestUser, costCenter?: string) {
   const req = request(app).get('/api/items').set('Cookie', authCookie(user));
   return costCenter ? req.set('X-Cost-Center', costCenter) : req;
 }
-const codes = (res) => res.body.items.map((item) => item.code);
+const codes = (res: { body: { items: { code: string }[] } }) => res.body.items.map((item) => item.code);
 
 describe('which cost center a request works on', () => {
   it('gives a user their first cost center when none is picked', async () => {
@@ -124,7 +125,7 @@ describe('permissions', () => {
       'reconcile',
     ];
     const user = await createUser({ permissions: allPermissions });
-    const res = await request(app)[method](path).set('Cookie', authCookie(user));
+    const res = await request(app)[method as 'get' | 'post' | 'patch' | 'delete'](path).set('Cookie', authCookie(user));
     expect(res.status).toBe(403);
   });
 
@@ -159,13 +160,14 @@ describe('the sales role', () => {
       costCenters: ['servitek'],
     });
     expect(res.status).toBe(201);
-    return User.findOne({ userId: 'sally' });
+    // Saved above (201), so it's there.
+    return (await User.findOne({ userId: 'sally' }))!;
   }
 
   it('sees items and their balances, without transaction details', async () => {
     await Item.updateMany({}, { balance: 7, transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date() });
     const sales = await createSales();
-    expect([...sales.permissions]).toEqual(['viewItems']);
+    expect([...sales!.permissions!]).toEqual(['viewItems']);
 
     const res = await listItems(sales);
     expect(res.status).toBe(200);
@@ -181,10 +183,10 @@ describe('the sales role', () => {
     const item = await Item.findOne({ costCenter: 'servitek' });
     const fields = { category: 'TUBES', code: 'CHANGED' };
     expect((await as(sales).post('/api/items', fields)).status).toBe(403);
-    expect((await as(sales).patch(`/api/items/${item._id}`, fields)).status).toBe(403);
+    expect((await as(sales).patch(`/api/items/${item!._id}`, fields)).status).toBe(403);
     for (const path of [
       '/api/transactions',
-      `/api/items/${item._id}/transactions`,
+      `/api/items/${item!._id}/transactions`,
       '/api/reports/daily',
       '/api/reports/transactions',
       '/api/users',

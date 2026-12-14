@@ -1,20 +1,22 @@
 import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi, inject } from 'vitest';
+import type { TestUser } from '../helpers/factories';
 
 const require = createRequire(import.meta.url);
-const ExcelJS = require('exceljs');
-const db = require('../helpers/db');
-const { createUser } = require('../helpers/factories');
-const { as } = require('../helpers/api');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const AuditLog = require('../../src/models/AuditLog');
-const { recalculateItem } = require('../../src/services/balance.service');
+const ExcelJS = require('exceljs') as typeof import('exceljs');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const { createUser } = require('../helpers/factories') as typeof import('../helpers/factories');
+const { as } = require('../helpers/api') as typeof import('../helpers/api');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
+const { recalculateItem } = require('../../src/services/balance.service') as typeof import('../../src/services/balance.service');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 
-const day = (text) => new Date(`${text}T00:00:00.000Z`);
+const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
 
 // One known ledger for item A (balance after each entry on the right):
 //   Nov  1  BALANCE FORWARDED IN 10    10
@@ -24,16 +26,16 @@ const day = (text) => new Date(`${text}T00:00:00.000Z`);
 //   Nov 12  ADJUST counted 7             5   (7 counted - 2 reserved; change -4)
 //   Nov 15  OUT 1                        4
 // B has no entries. C is archived and D is in another cost center: neither is in the reports.
-let admin;
-let a;
-let b;
+let admin: TestUser;
+let a: ItemDoc;
+let b: ItemDoc;
 beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-11-28T10:00:00+08:00'));
   await db.clearDb();
   admin = await createUser({ role: 'admin', name: 'Ana Admin', costCenters: undefined });
-  let c;
-  let d;
+  let c: ItemDoc;
+  let d: ItemDoc;
   [a, b, c, d] = await Item.create([
     { costCenter: 'servitek', itemId: 'ITM-00001', category: 'TUBES', code: '2.25-17', brand: 'IZUMI' },
     { costCenter: 'servitek', itemId: 'ITM-00002', category: 'BATTERIES', code: 'NS40', brand: 'BOSCH' },
@@ -54,7 +56,7 @@ beforeEach(async () => {
 });
 afterEach(() => vi.useRealTimers());
 
-const rowOf = (res, item) => res.body.rows.find((row) => row.itemId === item.itemId);
+const rowOf = (res: { body: { rows: { itemId: string }[] } }, item: ItemDoc) => res.body.rows.find((row) => row.itemId === item.itemId);
 
 describe('Daily Report', () => {
   it.each([
@@ -72,7 +74,7 @@ describe('Daily Report', () => {
 
   it('lists every active item of the cost center, with 0 for items without entries', async () => {
     const res = await as(admin).get('/api/reports/daily?date=2026-11-20');
-    expect(res.body.rows.map((row) => row.itemId).sort()).toEqual(['ITM-00001', 'ITM-00002']);
+    expect(res.body.rows.map((row: { itemId: string }) => row.itemId).sort()).toEqual(['ITM-00001', 'ITM-00002']);
     expect(rowOf(res, b)).toMatchObject({ endingBalance: 0, lastTransactionDate: null });
     expect(res.body.preparedBy).toBe('Ana Admin');
   });
@@ -97,12 +99,12 @@ describe('Daily Report', () => {
 
   it.each(['', '&sort=category'])('sorts by category by default (%j)', async (query) => {
     const res = await as(admin).get(`/api/reports/daily?date=2026-11-20${query}`);
-    expect(res.body.rows.map((row) => row.category)).toEqual(['BATTERIES', 'TUBES']);
+    expect(res.body.rows.map((row: { category: string }) => row.category)).toEqual(['BATTERIES', 'TUBES']);
   });
 
   it('sorts by item ID when asked', async () => {
     const res = await as(admin).get('/api/reports/daily?date=2026-11-20&sort=item-id');
-    expect(res.body.rows.map((row) => row.itemId)).toEqual(['ITM-00001', 'ITM-00002']);
+    expect(res.body.rows.map((row: { itemId: string }) => row.itemId)).toEqual(['ITM-00001', 'ITM-00002']);
   });
 
   it.each([
@@ -167,20 +169,20 @@ describe('Stockcard', () => {
     expect(text).toContain('2.25-17');
     expect(text).not.toContain('NS40'); // no entries in the period
     const log = await AuditLog.findOne({ action: 'report.stockcard_export' }).lean();
-    expect(log.details).toMatchObject({ count: 1, transactions: 3 });
+    expect(log!.details).toMatchObject({ count: 1, transactions: 3 });
   });
 
   it('has only the columns the company uses, and still lists physical counts', async () => {
     const res = await as(admin).get('/api/reports/stockcard/export?from=2026-11-06&to=2026-11-12').buffer(true).parse(binary);
     const workbook = new ExcelJS.Workbook();
     await workbook.xlsx.load(res.body);
-    const rows = [];
-    workbook.getWorksheet('Stockcard').eachRow((row) => rows.push(row.values.slice(1)));
+    const rows: unknown[][] = [];
+    workbook.getWorksheet('Stockcard')!.eachRow((row) => rows.push((row.values as unknown[]).slice(1)));
 
     expect(rows.find((row) => row[0] === 'DATE')).toEqual(['DATE', 'TYPE', 'IN', 'OUT', 'RESERVE', 'CUSTOMER', 'BALANCE']);
-    const count = rows.find((row) => row[1] === 'PHYSICAL COUNT (7)');
+    const count = rows.find((row) => row[1] === 'PHYSICAL COUNT (7)')!;
     expect(count[6]).toBe(5);
-    const ending = rows.find((row) => row[1] === 'ENDING BALANCE');
+    const ending = rows.find((row) => row[1] === 'ENDING BALANCE')!;
     expect([ending[2], ending[3], ending[4], ending[6]]).toEqual([4, 0, 2, 5]);
   });
 });
@@ -189,7 +191,7 @@ describe('Reconcile', () => {
   it("lists one item's entries in ledger order with who recorded them", async () => {
     const res = await as(admin).get(`/api/reports/reconcile/${a.id}`);
     expect(res.status).toBe(200);
-    expect(res.body.transactions.map((t) => [t.type, t.endingBalance])).toEqual([
+    expect(res.body.transactions.map((t: { type: string; endingBalance: number }) => [t.type, t.endingBalance])).toEqual([
       ['IN', 10],
       ['OUT', 7],
       ['RESERVE', 5],
@@ -202,14 +204,14 @@ describe('Reconcile', () => {
 
   it('limits the entries to a period', async () => {
     const res = await as(admin).get(`/api/reports/reconcile/${a.id}?from=2026-11-06&to=2026-11-12`);
-    expect(res.body.transactions.map((t) => t.type)).toEqual(['RESERVE', 'IN', 'ADJUST']);
+    expect(res.body.transactions.map((t: { type: string }) => t.type)).toEqual(['RESERVE', 'IN', 'ADJUST']);
   });
 
   it('works for archived items but not for another cost center', async () => {
     const archived = await Item.findOne({ itemId: 'ITM-00003' });
     const elsewhere = await Item.findOne({ itemId: 'ITM-00004' });
-    expect((await as(admin).get(`/api/reports/reconcile/${archived.id}`)).status).toBe(200);
-    expect((await as(admin).get(`/api/reports/reconcile/${elsewhere.id}`)).status).toBe(404);
+    expect((await as(admin).get(`/api/reports/reconcile/${archived!.id}`)).status).toBe(200);
+    expect((await as(admin).get(`/api/reports/reconcile/${elsewhere!.id}`)).status).toBe(404);
   });
 
   it('needs the reconcile permission', async () => {
@@ -220,17 +222,19 @@ describe('Reconcile', () => {
 });
 
 // Collects a binary response body as a Buffer (supertest).
-function binary(res, done) {
-  const chunks = [];
-  res.on('data', (chunk) => chunks.push(chunk));
+// superagent types the response loosely; under supertest it's Node's response stream.
+function binary(response: unknown, done: (err: Error | null, body: Buffer) => void) {
+  const res = response as NodeJS.ReadableStream;
+  const chunks: Buffer[] = [];
+  res.on('data', (chunk: Buffer) => chunks.push(chunk));
   res.on('end', () => done(null, Buffer.concat(chunks)));
 }
 
 // Every cell's text in the workbook, for "does the export contain X" checks.
-async function sheetText(buffer) {
+async function sheetText(buffer: Buffer) {
   const workbook = new ExcelJS.Workbook();
-  await workbook.xlsx.load(buffer);
-  const parts = [];
+  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  const parts: string[] = [];
   workbook.eachSheet((sheet) => sheet.eachRow((row) => row.eachCell((cell) => parts.push(String(cell.text)))));
   return parts.join('\n');
 }

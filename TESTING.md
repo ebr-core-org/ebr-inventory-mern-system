@@ -20,7 +20,7 @@ cd frontend && npm install && npm test   # all frontend tests (~5 s)
 | `npm run test:cov` | backend | all tests + coverage (open `backend/coverage/index.html`) |
 | `npm test` | frontend | utils, modules and components in a simulated browser |
 
-Run a single file with `npx vitest run path/to/file.test.js`, or only the tests whose name matches with `-t "part of the name"`.
+Run a single file with `npx vitest run path/to/file.test.ts`, or only the tests whose name matches with `-t "part of the name"`.
 
 ## The databases are safe
 
@@ -35,8 +35,8 @@ Run a single file with `npx vitest run path/to/file.test.js`, or only the tests 
 | Kind | Location | Use it for |
 |---|---|---|
 | Backend unit | `backend/test/unit/**` (mirrors `src/`) | Pure logic: parsers, the ledger walk (`walkLedger`), permissions, Excel helpers |
-| Backend integration | `backend/test/integration/*.test.js` | A feature over HTTP: request → database → response, with real transactions |
-| Contract | `backend/test/unit/contract.test.js` | Rules that exist in both apps (permissions, cost centers, sorts, item IDs, limits) |
+| Backend integration | `backend/test/integration/*.test.ts` | A feature over HTTP: request → database → response, with real transactions |
+| Contract | `backend/test/unit/contract.test.ts` | Rules that exist in both apps (permissions, cost centers, sorts, item IDs, limits) |
 | Frontend | next to the file: `src/**/X.test.ts(x)` | Utils and modules (`*.test.ts`), screens (`*.test.tsx`) |
 
 ### Backend integration test pattern
@@ -117,4 +117,4 @@ The code is moving from JavaScript to TypeScript **one file at a time**. The fro
 - Feature PRs into `staging` may be **squash** merged. **`staging` ↔ `main` PRs use "Create a merge commit"**, never squash: squashing loses the shared history and causes conflicts on the next sync.
 - Never delete `staging` or `main`. Delete feature branches once their PR is merged.
 - Production on Render runs `main` and is deployed by hand. **Take a `mongodump` before deploying** any release that changes `backend/src`.
-- Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first). Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.js` is an example.
+- Scripts in `backend/scripts/` change real data. Run them only on purpose, against the database you mean (staging first). Test them the same way as the rest: `backend/test/integration/convert-brr-to-batch-out.test.ts` is an example.

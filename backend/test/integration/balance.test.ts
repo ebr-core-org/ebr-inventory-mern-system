@@ -2,33 +2,34 @@ import { createRequire } from 'node:module';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, inject } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const db = require('../helpers/db');
-const Item = require('../../src/models/Item');
-const Transaction = require('../../src/models/Transaction');
-const { recalculateItem, balanceOn } = require('../../src/services/balance.service');
+const db = require('../helpers/db') as typeof import('../helpers/db');
+const Item = require('../../src/models/Item') as typeof import('../../src/models/Item');
+const Transaction = require('../../src/models/Transaction') as typeof import('../../src/models/Transaction');
+const { recalculateItem, balanceOn } = require('../../src/services/balance.service') as typeof import('../../src/services/balance.service');
+type ItemDoc = InstanceType<typeof Item>;
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
 beforeEach(() => db.clearDb());
 
-const day = (text) => new Date(`${text}T00:00:00.000Z`);
+const day = (text: string) => new Date(`${text}T00:00:00.000Z`);
 
 // Saves entries for one item in the order given (later _id = entered later) and returns them.
-async function ledger(item, entries) {
+async function ledger(item: ItemDoc, entries: Record<string, unknown>[]) {
   const saved = [];
   for (const entry of entries) {
-    saved.push(await Transaction.create({ item: item._id, ...entry, date: day(entry.date) }));
+    saved.push(await Transaction.create({ item: item._id, ...entry, date: day(entry.date as string) }));
   }
   return saved;
 }
 
-async function endingBalances(item) {
+async function endingBalances(item: ItemDoc) {
   const entries = await Transaction.find({ item: item._id }).sort(Transaction.LEDGER_ORDER).lean();
   return entries.map((e) => [e.type, e.endingBalance]);
 }
 
 describe('recalculateItem', () => {
-  let item;
+  let item: ItemDoc;
   beforeEach(async () => {
     item = await Item.create({ code: '2.25-17 TUBE', brand: 'IZUMI' });
   });
@@ -44,10 +45,10 @@ describe('recalculateItem', () => {
     const updated = await recalculateItem(item._id);
 
     expect(await endingBalances(item)).toEqual([['IN', 10], ['OUT', 7], ['RESERVE', 5], ['IN', 10]]);
-    expect(updated.balance).toBe(10);
-    expect(updated.transactionCount).toBe(4);
-    expect(updated.lastTransactionDate).toEqual(day('2026-11-04'));
-    expect(updated.lastTransactionType).toBe('IN');
+    expect(updated!.balance).toBe(10);
+    expect(updated!.transactionCount).toBe(4);
+    expect(updated!.lastTransactionDate).toEqual(day('2026-11-04'));
+    expect(updated!.lastTransactionType).toBe('IN');
   });
 
   it('puts a back-dated entry in date order and fixes the balances after it', async () => {
@@ -65,7 +66,7 @@ describe('recalculateItem', () => {
       ['2026-11-03', 9],
       ['2026-11-05', 5],
     ]);
-    expect((await Item.findById(item._id)).lastTransactionDate).toEqual(day('2026-11-05'));
+    expect((await Item.findById(item._id))!.lastTransactionDate).toEqual(day('2026-11-05'));
   });
 
   it('keeps the balance forwarded first, whatever its date', async () => {
@@ -88,7 +89,7 @@ describe('recalculateItem', () => {
     const updated = await recalculateItem(item._id);
 
     expect(await endingBalances(item)).toEqual([['OUT', -3], ['IN', -2]]);
-    expect(updated.balance).toBe(-2);
+    expect(updated!.balance).toBe(-2);
   });
 
   it('sets the balance to the count less the reservations before it, and records the change', async () => {
@@ -121,7 +122,7 @@ describe('recalculateItem', () => {
 
     const updated = await recalculateItem(item._id);
 
-    expect(updated.lastTransactionType).toBe('RESERVE');
+    expect(updated!.lastTransactionType).toBe('RESERVE');
   });
 
   it('empties the totals when the ledger is empty', async () => {
@@ -129,15 +130,15 @@ describe('recalculateItem', () => {
 
     const updated = await recalculateItem(item._id);
 
-    expect(updated.balance).toBe(0);
-    expect(updated.transactionCount).toBe(0);
-    expect(updated.lastTransactionDate).toBeNull();
-    expect(updated.lastTransactionType).toBeNull();
+    expect(updated!.balance).toBe(0);
+    expect(updated!.transactionCount).toBe(0);
+    expect(updated!.lastTransactionDate).toBeNull();
+    expect(updated!.lastTransactionType).toBeNull();
   });
 });
 
 describe('balanceOn', () => {
-  let item;
+  let item: ItemDoc;
   beforeEach(async () => {
     item = await Item.create({ code: 'OIL FILTER', brand: 'BOSCH' });
     await ledger(item, [
