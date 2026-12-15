@@ -7,10 +7,12 @@ Sentry.init({
     Sentry.replayIntegration(),
   ],
   // Tracing
-  // Capture 100% of spans. Reduce this value in production.
-  tracesSampleRate: 1.0,
-  // Set 'tracePropagationTargets' to control for which URLs distributed tracing should be enabled
-  tracePropagationTargets: ["localhost", /^https:\/\/yourserver\.io\/api/],
+  // Performance data for 20% of page loads in production (enough to spot slow pages without
+  // using up the Sentry quota), and for every page load in development.
+  tracesSampleRate: import.meta.env.PROD ? 0.2 : 1.0,
+  // Requests that carry the trace headers: the app's own API, which the backend serves on the
+  // same origin under /api (Sentry matches the path of same-origin requests).
+  tracePropagationTargets: [/^\/api\//],
   // Session Replay
   // Capture 10% of all sessions, plus 100% of sessions with an error.
   // You may want to capture 100% of sessions while in development.

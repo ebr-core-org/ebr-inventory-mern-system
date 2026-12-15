@@ -40,7 +40,19 @@ export default function UsersPage() {
 
   function handleSaved(saved: User) {
     setUsers((list) =>
-      list!.map((u) => (u._id === saved._id ? { ...u, costCenter: saved.costCenter, costCenters: saved.costCenters, isActive: saved.isActive } : u)),
+      list!.map((u) =>
+        u._id === saved._id
+          ? {
+              ...u,
+              // Field by field rather than ...saved: a saved user without the old single costCenter
+              // must clear it here too.
+              costCenter: saved.costCenter,
+              costCenters: saved.costCenters,
+              permissions: saved.permissions,
+              isActive: saved.isActive,
+            }
+          : u,
+      ),
     )
     setSelectedId(null)
   }
