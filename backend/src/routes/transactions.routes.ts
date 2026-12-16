@@ -34,8 +34,8 @@ router.get('/adjust/preview', requireRole('admin'), adjustPreview);
 router.post('/adjust', requireRole('admin'), adjustToCount);
 router.get('/:id', getTransaction);
 router.post('/:id/release', canAdd, releaseReservation);
-router.post('/:id/rollback', requireRole('admin'), rollbackTransaction);
-router.patch('/:id', requireRole('admin'), updateTransaction);
+router.post('/:id/rollback', requirePermission('rollbackTransactions'), rollbackTransaction);
+router.patch('/:id', requirePermission('editTransactions'), updateTransaction);
 router.delete('/:id', canAdd, cancelReservation);
 
 export = router;

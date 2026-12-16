@@ -58,7 +58,7 @@ router.get('/imports/latest', adminOnly, latestImport);
 router.post('/imports/:id/undo', adminOnly, undoImport);
 // An item's entries, when its row is expanded on the Transactions page.
 router.get('/:id/transactions', requirePermission('addTransactions', 'viewTransactions'), listItemTransactions);
-router.patch('/:id', adminOnly, updateItem);
+router.patch('/:id', requirePermission('editItems'), updateItem);
 router.delete('/:id', adminOnly, archiveItem);
 router.post('/:id/restore', adminOnly, restoreItem);
 // The "Correct balance" mark.

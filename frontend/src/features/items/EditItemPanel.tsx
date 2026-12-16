@@ -11,14 +11,14 @@ import { validateItemForm, type ItemForm, type ItemFormErrors } from './itemForm
 import type { BalanceCheck as BalanceCheckInfo, Item } from '../../api/types'
 import Icon from '../../components/ui/Icon'
 
-// Admin only. Changing the balance forwarded also moves the item's current balance by
+// Users with editItems (admins always). Changing the balance forwarded also moves the item's current balance by
 // the same amount, because the opening entry is re-run through the ledger. The "Correct balance"
-// mark is toggled right away (not on Save) through onToggleCheck.
+// mark is toggled right away (not on Save) through onToggleCheck; left out for non-admins, who don't see it.
 interface EditItemPanelProps {
   item: Item
   onClose: () => void
   onSaved: (item: Item) => void
-  onToggleCheck: () => void
+  onToggleCheck?: () => void
   isChecking?: boolean
 }
 
@@ -110,7 +110,7 @@ export default function EditItemPanel({ item, onClose, onSaved, onToggleCheck, i
         balanceHint={balanceHint}
       />
 
-      <BalanceCheck check={item.balanceCheck} onToggle={onToggleCheck} isBusy={isChecking} />
+      {onToggleCheck && <BalanceCheck check={item.balanceCheck} onToggle={onToggleCheck} isBusy={isChecking} />}
     </SidePanel>
   )
 }

@@ -39,7 +39,7 @@ const dateTime = new Intl.DateTimeFormat('en-US', {
 })
 
 // Details of one ledger entry, opened by clicking it in the Transactions table.
-// Reservations also get Confirm out and Cancel reservation, and admins get Edit and Rollback on any
+// Reservations also get Confirm out and Cancel reservation, and users with editTransactions or rollbackTransactions get Edit or Rollback on any
 // entry (Edit only changes the date of the balance forwarded, which can't be rolled back).
 // onChanged(itemId) runs after each.
 // The Edit form's fields, as typed. type: IN or OUT (a reservation's isn't sent).
@@ -86,8 +86,8 @@ export default function TransactionDetailsPanel({ transactionId, onClose, onChan
   const isCount = t?.type === 'ADJUST'
   const isBalanceForwarded = Boolean(t?.isBalanceForwarded)
   // Only logged-in users reach the Transactions page.
-  const canRollback = user!.role === 'admin' && t && !isBalanceForwarded
-  const canEdit = user!.role === 'admin' && t && !isCount
+  const canRollback = can(user, 'rollbackTransactions') && t && !isBalanceForwarded
+  const canEdit = can(user, 'editTransactions') && t && !isCount
   // Users with only viewTransactions see reservations but can't confirm or cancel them.
   const canManageReservation = isReserved && can(user, 'addTransactions')
 
