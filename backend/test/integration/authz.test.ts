@@ -122,6 +122,9 @@ describe('permissions', () => {
       'viewItems',
       'viewItemStock',
       'addItems',
+      'editItems',
+      'editTransactions',
+      'rollbackTransactions',
       'reconcile',
     ];
     const user = await createUser({ permissions: allPermissions });

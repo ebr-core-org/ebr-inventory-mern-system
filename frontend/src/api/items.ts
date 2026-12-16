@@ -123,7 +123,7 @@ export async function createItem(item: ItemInput): Promise<FullItem> {
   return data.item
 }
 
-// Edit Item (admin): category, code, brand, typeDesign, balanceForwarded.
+// Edit Item (editItems): category, code, brand, typeDesign, balanceForwarded.
 export async function updateItem(itemId: Id, fields: ItemInput): Promise<Item> {
   const { data } = await api.patch<{ item: Item }>(`/items/${itemId}`, fields)
   return data.item

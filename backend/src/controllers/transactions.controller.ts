@@ -410,7 +410,7 @@ export async function cancelReservation(req: Request, res: Response) {
   res.json({ item: result.item });
 }
 
-// POST /api/transactions/:id/rollback — admin only. Removes any entry except the balance
+// POST /api/transactions/:id/rollback — rollbackTransactions. Removes any entry except the balance
 // forwarded (changed with Edit Item) as if it was never recorded: its line comes off the
 // receiving report it came from (the report goes when it has no lines left) and the item's
 // ledger is re-run. Only the Activity log keeps a record of it.
@@ -552,7 +552,7 @@ const editable = (entry: Partial<EntryRow> & { date?: Date; type?: string; quant
   notes: entry.notes ?? '',
 });
 
-// PATCH /api/transactions/:id { date?, type?, quantity?, customerName?, neededBy?, notes? } — admin only.
+// PATCH /api/transactions/:id { date?, type?, quantity?, customerName?, neededBy?, notes? } — editTransactions.
 // Corrects an entry in place; only the fields sent change. Not entries of archived items. The
 // balance forwarded can only change its date (its amount is set with Edit Item), and not to a day
 // after the item's first other entry. IN ↔ OUT only (reservations keep their type: use Confirm out or

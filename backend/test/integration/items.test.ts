@@ -157,9 +157,29 @@ describe('PATCH /api/items/:id (Edit Item)', () => {
     expect((await edit({ lowStockThreshold: 3 })).status).toBe(409);
   });
 
-  it('is for admins only', async () => {
+  it('needs editItems', async () => {
     const res = await as(encoder).patch(`/api/items/${item._id}`, { category: 'TUBES', code: 'X' });
     expect(res.status).toBe(403);
+  });
+
+  it('lets a warehouse user with editItems edit, keeping the balance forwarded the list gave them', async () => {
+    const keeper = await createUser({ permissions: ['viewItems', 'editItems'] });
+    const [listed] = (await as(keeper).get('/api/items')).body.items;
+    expect(listed).toHaveProperty('balanceForwarded', 10);
+    expect(listed).not.toHaveProperty('transactionCount'); // still no stock details
+
+    const res = await as(keeper).patch(`/api/items/${item._id}`, {
+      category: 'TUBES', code: '2.25-17', brand: 'IZUMI', typeDesign: 'TUBE', balanceForwarded: listed.balanceForwarded, lowStockThreshold: 3,
+    });
+    expect(res.status).toBe(200);
+    expect(res.body.item).toMatchObject({ balanceForwarded: 10, lowStockThreshold: 3 });
+  });
+
+  it('keeps archive, restore and the Correct balance mark for admins', async () => {
+    const keeper = await createUser({ permissions: ['viewItems', 'editItems'] });
+    expect((await as(keeper).delete(`/api/items/${item._id}`)).status).toBe(403);
+    expect((await as(keeper).post(`/api/items/${item._id}/restore`)).status).toBe(403);
+    expect((await as(keeper).post(`/api/items/${item._id}/balance-check`)).status).toBe(403);
   });
 });
 

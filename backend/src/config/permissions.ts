@@ -8,6 +8,9 @@ export type Permission =
   | 'viewItems'
   | 'viewItemStock'
   | 'addItems'
+  | 'editItems'
+  | 'editTransactions'
+  | 'rollbackTransactions'
   | 'reconcile';
 
 export const PERMISSIONS: { value: Permission; label: string }[] = [
@@ -18,6 +21,9 @@ export const PERMISSIONS: { value: Permission; label: string }[] = [
   { value: 'viewItems', label: 'Allow user to open the Items page' },
   { value: 'viewItemStock', label: 'Allow user to see stock details (stock filter, last transaction) on the Items page' },
   { value: 'addItems', label: 'Allow user to add items' },
+  { value: 'editItems', label: 'Allow user to edit item details on the Items page' },
+  { value: 'editTransactions', label: 'Allow user to edit transactions' },
+  { value: 'rollbackTransactions', label: 'Allow user to roll back transactions' },
   { value: 'reconcile', label: 'Allow user to reconcile items and export their transactions' },
 ];
 export const PERMISSION_VALUES = PERMISSIONS.map((p) => p.value);
@@ -25,7 +31,16 @@ export const PERMISSION_VALUES = PERMISSIONS.map((p) => p.value);
 // Ticked when an admin picks the role; the admin can change them after.
 export const ROLE_DEFAULTS: Record<string, Permission[]> = {
   admin: [],
-  warehouse: ['addTransactions', 'viewDailyReport', 'viewTransactionReport', 'addItems'],
+  warehouse: [
+    'addTransactions',
+    'viewDailyReport',
+    'viewTransactionReport',
+    'viewItems',
+    'addItems',
+    'editItems',
+    'editTransactions',
+    'rollbackTransactions',
+  ],
   encoder: ['viewItems', 'addItems'],
   accounting: ['reconcile'],
   sales: ['viewItems'],
