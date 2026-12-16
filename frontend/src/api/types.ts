@@ -21,6 +21,9 @@ export type Permission =
   | 'viewItems'
   | 'viewItemStock'
   | 'addItems'
+  | 'editItems'
+  | 'editTransactions'
+  | 'rollbackTransactions'
   | 'reconcile'
 
 // backend/src/models/Transaction.js TYPES. ADJUST is a physical count (Adjust to Count).

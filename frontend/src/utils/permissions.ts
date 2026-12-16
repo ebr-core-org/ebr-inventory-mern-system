@@ -37,6 +37,14 @@ export const PERMISSIONS: PermissionInfo[] = [
   },
   { value: 'addItems', label: 'Allow user to add items', short: 'Add items' },
   {
+    value: 'editItems',
+    label: 'Allow user to edit items',
+    short: 'Edit items',
+    hint: 'Item details on the Items page; not archive or restore',
+  },
+  { value: 'editTransactions', label: 'Allow user to edit transactions', short: 'Edit transactions' },
+  { value: 'rollbackTransactions', label: 'Allow user to roll back transactions', short: 'Roll back transactions' },
+  {
     value: 'reconcile',
     label: 'Allow user to reconcile items',
     short: 'Reconcile',
@@ -47,7 +55,16 @@ export const PERMISSIONS: PermissionInfo[] = [
 // Ticked when an admin picks the role; the admin can change them after.
 export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
   admin: [],
-  warehouse: ['addTransactions', 'viewDailyReport', 'viewTransactionReport', 'addItems'],
+  warehouse: [
+    'addTransactions',
+    'viewDailyReport',
+    'viewTransactionReport',
+    'viewItems',
+    'addItems',
+    'editItems',
+    'editTransactions',
+    'rollbackTransactions',
+  ],
   encoder: ['viewItems', 'addItems'],
   accounting: ['reconcile'],
   sales: ['viewItems'],

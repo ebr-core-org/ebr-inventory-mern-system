@@ -249,9 +249,16 @@ describe('rollback', () => {
     expect(res.body.message).toMatch(/Edit Item/);
   });
 
-  it('is for admins only', async () => {
+  it('needs rollbackTransactions', async () => {
     const entry = await add('IN', 1);
     expect((await as(clerk).post(`/api/transactions/${entry._id}/rollback`)).status).toBe(403);
+  });
+
+  it('lets a warehouse user with rollbackTransactions roll back', async () => {
+    const entry = await add('IN', 1);
+    const keeper = await createUser({ permissions: ['addTransactions', 'rollbackTransactions'], costCenters: ['servitek'] });
+    expect((await as(keeper).post(`/api/transactions/${entry._id}/rollback`)).status).toBe(200);
+    expect(await Transaction.findById(entry._id)).toBeNull();
   });
 });
 
@@ -337,8 +344,16 @@ describe('PATCH /api/transactions/:id (edit)', () => {
     expect(await AuditLog.countDocuments({ action: 'transaction.update' })).toBe(0);
   });
 
-  it('is for admins only', async () => {
+  it('needs editTransactions', async () => {
     const entry = await add('IN', 1);
     expect((await as(clerk).patch(`/api/transactions/${entry._id}`, { quantity: 2 })).status).toBe(403);
+  });
+
+  it('lets a warehouse user with editTransactions edit', async () => {
+    const entry = await add('IN', 1);
+    const keeper = await createUser({ permissions: ['addTransactions', 'editTransactions'], costCenters: ['servitek'] });
+    const res = await as(keeper).patch(`/api/transactions/${entry._id}`, { quantity: 2 });
+    expect(res.status).toBe(200);
+    expect(await balance()).toBe(2);
   });
 });

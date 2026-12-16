@@ -92,6 +92,9 @@ export default function ItemsPage() {
   // Only logged-in users reach the Items page.
   const isAdmin = user!.role === 'admin'
   const canAddItems = can(user, 'addItems')
+  // Edit item details only; archive, restore and the balance check stay admin-only.
+  const canEditItems = can(user, 'editItems')
+  const hasRowActions = isAdmin || canEditItems
   const seesStock = can(user, 'viewItemStock')
   const [searchParams, setSearchParams] = useSearchParams()
   const search = searchParams.get('search') ?? ''
@@ -585,7 +588,7 @@ export default function ItemsPage() {
                     <th>Brand name</th>
                     <th className="is-number">Balance</th>
                     {seesStock && <th>Last transaction</th>}
-                    {isAdmin && <th className="items-actions-col" aria-label="Actions" />}
+                    {hasRowActions && <th className="items-actions-col" aria-label="Actions" />}
                   </tr>
                 </thead>
                 <tbody>
@@ -615,7 +618,7 @@ export default function ItemsPage() {
                         </span>
                       </td>
                       {seesStock && <td className="items-muted">{formatDate(item.lastTransactionDate)}</td>}
-                      {isAdmin && (
+                      {hasRowActions && (
                         <td className="items-actions">
                           {isArchivedView ? (
                             <Button
@@ -629,34 +632,38 @@ export default function ItemsPage() {
                             </Button>
                           ) : (
                             <>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => {
-                                  setIsAdding(false)
-                                  setIsAdjusting(false)
-                                  setEditing(item)
-                                }}
-                                aria-pressed={editing?._id === item._id}
-                                aria-label={`Edit ${item.itemId}`}
-                              >
-                                Edit
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="items-archive-btn"
-                                onClick={() =>
-                                  setConfirmArchive({
-                                    item,
-                                    isBusy: false,
-                                    error: '',
-                                  })
-                                }
-                                aria-label={`Archive ${item.itemId}`}
-                              >
-                                Archive
-                              </Button>
+                              {canEditItems && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => {
+                                    setIsAdding(false)
+                                    setIsAdjusting(false)
+                                    setEditing(item)
+                                  }}
+                                  aria-pressed={editing?._id === item._id}
+                                  aria-label={`Edit ${item.itemId}`}
+                                >
+                                  Edit
+                                </Button>
+                              )}
+                              {isAdmin && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="items-archive-btn"
+                                  onClick={() =>
+                                    setConfirmArchive({
+                                      item,
+                                      isBusy: false,
+                                      error: '',
+                                    })
+                                  }
+                                  aria-label={`Archive ${item.itemId}`}
+                                >
+                                  Archive
+                                </Button>
+                              )}
                             </>
                           )}
                         </td>
@@ -739,7 +746,7 @@ export default function ItemsPage() {
           item={editing}
           onClose={() => setEditing(null)}
           onSaved={handleSaved}
-          onToggleCheck={() => handleToggleCheck(editing)}
+          onToggleCheck={isAdmin ? () => handleToggleCheck(editing) : undefined}
           isChecking={checkingId === editing._id}
         />
       )}

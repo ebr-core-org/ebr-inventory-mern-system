@@ -74,7 +74,8 @@ export async function listItems(req: Request, res: Response) {
       .collation(collation)
       .skip(skip)
       .limit(limit)
-      .select(seesStock ? ITEM_FIELDS : BASIC_ITEM_FIELDS)
+      // Edit Item needs the balance forwarded, or saving would reset it to 0.
+      .select(seesStock ? ITEM_FIELDS : can(req.user, 'editItems') ? `${BASIC_ITEM_FIELDS} balanceForwarded` : BASIC_ITEM_FIELDS)
       .lean(),
   ]);
   res.json({
@@ -350,7 +351,7 @@ export async function createItem(req: Request, res: Response) {
   res.status(201).json({ item });
 }
 
-// PATCH /api/items/:id — Edit Item (admin). A new balance forwarded rewrites the item's
+// PATCH /api/items/:id — Edit Item (editItems). A new balance forwarded rewrites the item's
 // BALANCE FORWARDED entry (adds or removes it when it goes from or to 0), then re-runs the ledger.
 export async function updateItem(req: Request, res: Response) {
   const id = parseObjectId(req.params.id as string, 'Item');
