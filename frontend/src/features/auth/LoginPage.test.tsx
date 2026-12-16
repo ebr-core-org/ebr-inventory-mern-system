@@ -70,11 +70,11 @@ describe('LoginPage', () => {
     expect(loginRequests).toEqual([])
   })
 
-  it('stops the username at 32 characters, the longest a user ID can be', async () => {
+  it('stops the username at 16 characters, the longest a user ID can be', async () => {
     renderApp()
     const field = await screen.findByLabelText('Username')
     await userEvent.setup().type(field, 'a'.repeat(40))
-    expect(field).toHaveValue('a'.repeat(32))
+    expect(field).toHaveValue('a'.repeat(16))
   })
 
   it("shows the server's message for a wrong password and clears the password", async () => {
