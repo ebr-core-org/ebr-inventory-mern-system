@@ -10,6 +10,9 @@ import { useAuth } from './useAuth'
 import Icon from '../../components/ui/Icon'
 import './LoginPage.css'
 
+// The longest a user ID can be (the User model's maxlength on the server).
+const USER_ID_MAX_LENGTH = 32
+
 // 75 → "1:15"
 const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
 
@@ -126,6 +129,7 @@ export default function LoginPage() {
             name="userId"
             autoComplete="username"
             autoFocus
+            maxLength={USER_ID_MAX_LENGTH}
             value={userId}
             onChange={(e) => setUserId(e.target.value)}
             error={fieldErrors.userId}
