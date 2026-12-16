@@ -11,7 +11,7 @@ import Icon from '../../components/ui/Icon'
 import './LoginPage.css'
 
 // The longest a user ID can be (the User model's maxlength on the server).
-const USER_ID_MAX_LENGTH = 32
+const USER_ID_MAX_LENGTH = 16
 
 // 75 → "1:15"
 const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`

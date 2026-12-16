@@ -38,7 +38,7 @@ function validate(form: UserForm): FormErrors {
   const errors: FormErrors = {}
   const userId = form.userId.trim()
   if (!userId) errors.userId = 'Enter an ID'
-  else if (userId.length < 3 || userId.length > 32) errors.userId = 'ID must be 3–32 characters'
+  else if (userId.length < 3 || userId.length > 16) errors.userId = 'ID must be 3–16 characters'
   if (!form.name.trim()) errors.name = 'Enter a name'
   if (!form.password) errors.password = 'Enter a password'
   else if (form.password.length < 8) errors.password = 'Password must be at least 8 characters'
@@ -119,7 +119,7 @@ export default function CreateUserPage() {
           required
           autoComplete="off"
           autoFocus
-          hint="Used to log in. 3–32 characters."
+          hint="Used to log in. 3–16 characters."
           value={form.userId}
           onChange={handleChange}
           error={fieldErrors.userId}
