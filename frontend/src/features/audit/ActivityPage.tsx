@@ -116,6 +116,7 @@ const ACTION_LABELS: Record<string, string> = {
   'auth.logout': 'Logged out',
   'user.create': 'Created user',
   'user.update': 'Edited user',
+  'user.unlock': 'Unlocked user',
   'item.create': 'Added item',
   'item.update': 'Edited item',
   'item.archive': 'Archived item',

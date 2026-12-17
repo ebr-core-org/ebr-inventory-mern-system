@@ -52,3 +52,21 @@ export async function clearFailures(userId: string, ip: string | undefined) {
   await LoginAttempt.deleteMany({ _id: { $in: keysFor(userId, ip).map((k) => k.key) } });
 }
 
+
+// When each of these usernames may try again, for the ones locked now (User management).
+export async function lockedUntilByUser(userIds: string[]): Promise<Map<string, Date>> {
+  const locked = await LoginAttempt.find({
+    _id: { $in: userIds.map((userId) => `user:${userId}`) },
+    lockedUntil: { $gt: new Date() },
+  }).lean();
+  // The query only finds counters with a lockedUntil.
+  return new Map(locked.map((l) => [l._id.slice('user:'.length), l.lockedUntil!]));
+}
+
+// An admin's Unlock: the username may try again at once, with all its attempts, and the next
+// wait starts from the first (a minute) again. Only the username's lock: a computer locked for
+// trying many usernames stays locked. Returns whether the username was locked.
+export async function unlockUser(userId: string): Promise<boolean> {
+  const counter = await LoginAttempt.findOneAndDelete({ _id: `user:${userId}` }).lean();
+  return Boolean(counter?.lockedUntil && counter.lockedUntil > new Date());
+}

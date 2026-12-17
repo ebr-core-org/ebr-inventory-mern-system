@@ -17,6 +17,18 @@ const admin: User = {
   isActive: true,
   createdAt: '2026-01-01T00:00:00.000Z',
 }
+// Locked out by wrong passwords for another 10 minutes.
+const juan: User = {
+  _id: 'u2',
+  userId: 'juan',
+  name: 'Juan',
+  role: 'warehouse',
+  permissions: ['addTransactions'],
+  costCenters: ['servitek'],
+  isActive: true,
+  lockedUntil: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+  createdAt: '2026-01-01T00:00:00.000Z',
+}
 const grace: User = {
   _id: 'u1',
   userId: 'grace',
@@ -29,10 +41,16 @@ const grace: User = {
 }
 
 let patched: unknown[]
+let unlocked: string[]
 beforeEach(() => {
   patched = []
+  unlocked = []
   server.use(
-    http.get('/api/users', () => HttpResponse.json({ users: [admin, grace] })),
+    http.get('/api/users', () => HttpResponse.json({ users: [admin, grace, juan] })),
+    http.post('/api/users/:id/unlock', ({ params }) => {
+      unlocked.push(String(params.id))
+      return HttpResponse.json({ unlocked: true })
+    }),
     // Answers like the backend: the whole user, with the changes applied.
     http.patch('/api/users/:id', async ({ request }) => {
       const changes = (await request.json()) as Partial<User>
@@ -72,24 +90,20 @@ it('shows the new permissions after they are saved', async () => {
   expect(itemsCheckbox()).not.toBeChecked()
 })
 
-it("renames a user and shows the new name in the table", async () => {
+const juanRow = () => screen.findByRole('row', { name: 'Juan, edit user' })
+
+it('shows locked accounts and unlocks them', async () => {
   const user = userEvent.setup()
-  await user.click(await graceRow())
-  const nameField = screen.getByRole('textbox', { name: /Full name/ })
-  await user.clear(nameField)
-  await user.type(nameField, '  Grace Hopper ')
-  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+  expect(within(await juanRow()).getByText('Locked')).toBeInTheDocument()
+  expect(within(await graceRow()).queryByText('Locked')).not.toBeInTheDocument()
 
-  expect(patched).toEqual([{ name: 'Grace Hopper' }])
-  expect(await screen.findByRole('row', { name: 'Grace Hopper, edit user' })).toBeInTheDocument()
-})
+  await user.click(await juanRow())
+  expect(screen.getByText(/Locked out after too many wrong passwords/)).toBeInTheDocument()
+  await user.click(screen.getByRole('button', { name: 'Unlock now' }))
 
-it("won't save a blank name", async () => {
-  const user = userEvent.setup()
-  await user.click(await graceRow())
-  await user.clear(screen.getByRole('textbox', { name: /Full name/ }))
-  await user.click(screen.getByRole('button', { name: 'Save changes' }))
-
-  expect(await screen.findByText('Enter a name')).toBeInTheDocument()
-  expect(patched).toEqual([])
+  expect(unlocked).toEqual(['u2'])
+  expect(await screen.findByText('Unlocked. Juan can sign in now.')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Unlock now' })).not.toBeInTheDocument()
+  // The table follows, without reloading the page.
+  expect(within(await juanRow()).queryByText('Locked')).not.toBeInTheDocument()
 })

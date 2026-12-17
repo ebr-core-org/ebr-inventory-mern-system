@@ -7,6 +7,7 @@ import HttpError from '../utils/httpError';
 import { record } from '../services/audit.service';
 import { parseObjectId } from '../utils/parse';
 import { disconnectUser } from '../services/events.service';
+import { lockedUntilByUser, unlockUser as clearUserLock } from '../services/loginThrottle.service';
 
 const { ROLES } = User;
 
@@ -42,7 +43,23 @@ export async function listUsers(req: Request, res: Response) {
     .sort({ name: 1, userId: 1 })
     .select('userId name role permissions costCenter costCenters isActive lastLoginAt createdAt')
     .lean();
-  res.json({ users });
+  // lockedUntil: when a user locked out by wrong passwords may try again, or null.
+  const locks = await lockedUntilByUser(users.map((u) => u.userId));
+  res.json({ users: users.map((u) => ({ ...u, lockedUntil: locks.get(u.userId) ?? null })) });
+}
+
+// POST /api/users/:id/unlock — lets a user locked out by wrong passwords try again at once
+// (services/loginThrottle.service.ts unlockUser). Recorded only when they were locked.
+export async function unlockUser(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id, 'User');
+  const user = await User.findById(id).select('userId name').lean();
+  if (!user) throw new HttpError(404, 'User not found');
+
+  const unlocked = await clearUserLock(user.userId);
+  if (unlocked) {
+    await record(req, { action: 'user.unlock', target: { type: 'user', id: user._id, label: `${user.name} (${user.userId})` } });
+  }
+  res.json({ unlocked });
 }
 
 // PATCH /api/users/:id { name?, costCenters?, permissions?, isActive? } — Edit user (admin). Any
