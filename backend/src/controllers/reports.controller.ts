@@ -2,7 +2,15 @@ import type { Request, Response } from 'express';
 import type mongoose from 'mongoose';
 import Item from '../models/Item';
 import Transaction from '../models/Transaction';
-import { buildSummaryReport, buildTransactionReport, buildReconcileReport, buildStockcard } from '../services/summaryReport.service';
+import {
+  buildSummaryReport,
+  buildTransactionReport,
+  buildReconcileReport,
+  buildStockcard,
+  DAILY_REPORT_COLUMNS,
+  TRANSACTION_REPORT_COLUMNS,
+  LOCKED_REPORT_COLUMNS,
+} from '../services/summaryReport.service';
 import { record } from '../services/audit.service';
 import { parseDay, today, parseObjectId } from '../utils/parse';
 import { entryMatch } from '../utils/filters';
@@ -94,6 +102,15 @@ const dailyPeriod = (query: Query) => reportPeriod({ from: query.from || query.d
 
 const dayText = (date: Date) => date.toISOString().slice(0, 10);
 
+// ?hide=category,brand — the report columns hidden on the page, so the export leaves them out too.
+// Keys not in `columns`, and the columns that are always shown, are ignored.
+function hiddenColumns(query: Query, columns: string[]) {
+  return String(query.hide ?? '')
+    .split(',')
+    .map((key) => key.trim())
+    .filter((key, index, keys) => columns.includes(key) && !LOCKED_REPORT_COLUMNS.includes(key) && keys.indexOf(key) === index);
+}
+
 // GET /api/reports/daily?date=YYYY-MM-DD or ?from=&to=, &sort= — the Daily Report. All rows are returned
 // (≈1,800), so the page can print the whole report; it pages them on screen.
 export async function dailyReport(req: Request, res: Response) {
@@ -112,12 +129,13 @@ export async function dailyReport(req: Request, res: Response) {
   });
 }
 
-// GET /api/reports/daily/export?date= or ?from=&to=, &sort= — the same report as an .xlsx, in the
-// Summary Report layout of the Items export (plus beginning balance and net change for a range).
+// GET /api/reports/daily/export?date= or ?from=&to=, &sort=, &hide= — the same report as an .xlsx,
+// with the page's columns in the page's order, less the hidden ones.
 export async function exportDailyReport(req: Request, res: Response) {
   const { from, to } = dailyPeriod(req.query);
   const { sort, label } = dailySort(req.query);
   const rows = await dailyRows(req.costCenter, from, to, sort);
+  const hidden = hiddenColumns(req.query, DAILY_REPORT_COLUMNS);
   const buffer = await buildSummaryReport(
     rows.map((row) => ({ ...row, balance: row.endingBalance })),
     to,
@@ -127,12 +145,14 @@ export async function exportDailyReport(req: Request, res: Response) {
       costCenterName: costCenterLabel(req.costCenter!),
       preparedBy: req.user!.name,
       sortLabel: label,
+      columns: DAILY_REPORT_COLUMNS.filter((key) => !hidden.includes(key)),
     },
   );
   const period = from < to ? `${dayText(from)}_to_${dayText(to)}` : dayText(to);
   const details: Record<string, unknown> = { date: dayText(to), count: rows.length };
   if (req.query.sort) details.sort = String(req.query.sort);
   if (from < to) details.from = dayText(from);
+  if (hidden.length) details.hide = hidden;
   await record(req, { action: 'report.export', details });
   res
     .attachment(`EBR_Daily_Report_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
@@ -202,18 +222,25 @@ export async function transactionReport(req: Request, res: Response) {
   res.json({ from, to, generatedAt: new Date(), preparedBy: req.user!.name, rows, totals });
 }
 
-// GET /api/reports/transactions/export?from=&to= — the same report as an .xlsx.
+// GET /api/reports/transactions/export?from=&to=, &hide= — the same report as an .xlsx, with the
+// page's columns in the page's order, less the hidden ones.
 export async function exportTransactionReport(req: Request, res: Response) {
   const { from, to } = reportPeriod(req.query);
   const { rows, totals } = await transactionRows(req.costCenter, from, to);
+  const hidden = hiddenColumns(req.query, TRANSACTION_REPORT_COLUMNS);
+  // Like the page: Count adjustment only when an item has one.
+  const hasAdjust = rows.some((row) => row.adjust);
   const buffer = await buildTransactionReport(rows, totals, from, to, {
     costCenterName: costCenterLabel(req.costCenter!),
     preparedBy: req.user!.name,
+    columns: TRANSACTION_REPORT_COLUMNS.filter((key) => !hidden.includes(key) && (key !== 'adjust' || hasAdjust)),
   });
   const fromDay = from.toISOString().slice(0, 10);
   const toDay = to.toISOString().slice(0, 10);
   const period = fromDay === toDay ? fromDay : `${fromDay}_to_${toDay}`;
-  await record(req, { action: 'report.transactions_export', details: { from: fromDay, to: toDay, count: rows.length } });
+  const details: Record<string, unknown> = { from: fromDay, to: toDay, count: rows.length };
+  if (hidden.length) details.hide = hidden;
+  await record(req, { action: 'report.transactions_export', details });
   res
     .attachment(`EBR_Transaction_Report_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')

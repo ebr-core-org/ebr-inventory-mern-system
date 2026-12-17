@@ -12,9 +12,13 @@ export async function getDailyReport(
   return data
 }
 
-// The Daily Report as an Excel file, saved by the browser.
-export async function exportDailyReport({ from, to, sort }: Period & { sort?: string }): Promise<void> {
-  const response = await api.get<Blob>('/reports/daily/export', { params: cleanParams({ from, to, sort }), responseType: 'blob' })
+// The Daily Report as an Excel file, saved by the browser. hide: the column keys hidden on the page
+// (utils/reportColumns.ts), left out of the file too.
+export async function exportDailyReport({ from, to, sort, hide = [] }: Period & { sort?: string; hide?: string[] }): Promise<void> {
+  const response = await api.get<Blob>('/reports/daily/export', {
+    params: cleanParams({ from, to, sort, hide: hide.join(',') }),
+    responseType: 'blob',
+  })
   saveDownload(response, `EBR_Daily_Report_${from === to ? to : `${from}_to_${to}`}.xlsx`)
 }
 
@@ -24,9 +28,12 @@ export async function getTransactionReport({ from, to }: Period, { signal }: Req
   return data
 }
 
-// The Transaction Report as an Excel file, saved by the browser.
-export async function exportTransactionReport({ from, to }: Period): Promise<void> {
-  const response = await api.get<Blob>('/reports/transactions/export', { params: { from, to }, responseType: 'blob' })
+// The Transaction Report as an Excel file, saved by the browser, less the columns hidden on the page.
+export async function exportTransactionReport({ from, to, hide = [] }: Period & { hide?: string[] }): Promise<void> {
+  const response = await api.get<Blob>('/reports/transactions/export', {
+    params: cleanParams({ from, to, hide: hide.join(',') }),
+    responseType: 'blob',
+  })
   saveDownload(response, `EBR_Transaction_Report_${from === to ? from : `${from}_to_${to}`}.xlsx`)
 }
 
