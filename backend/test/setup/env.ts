@@ -11,5 +11,7 @@ process.env.JWT_SECRET = 'test-secret-not-used-anywhere-else';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.CLIENT_ORIGIN = 'http://localhost:5173';
 process.env.LOG_LEVEL = 'silent';
+// As in production (Render's proxy): req.ip comes from X-Forwarded-For. Requests without the header are unaffected.
+process.env.TRUST_PROXY = '1';
 // Same time zone as production (Dockerfile): "today" and report dates depend on it.
 process.env.TZ = 'Asia/Manila';

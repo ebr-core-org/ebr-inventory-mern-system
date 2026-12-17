@@ -106,6 +106,44 @@ describe('POST /api/auth/login', () => {
   });
 });
 
+// Production runs behind Render's proxy, which adds the browser's address to X-Forwarded-For.
+// test/setup/env.ts sets TRUST_PROXY=1, as in production, so these requests look like that.
+describe('login behind the proxy', () => {
+  // The header as the proxy passes it on: what the browser sent (if anything), then the address the proxy saw.
+  const from = (ip: string, sent?: string) => (sent ? `${sent}, ${ip}` : ip);
+  const loginFrom = (forwardedFor: string, userId: string, password = PASSWORD) =>
+    request(app).post('/api/auth/login').set('X-Forwarded-For', forwardedFor).send({ userId, password });
+
+  it("counts each computer's wrong passwords separately", async () => {
+    await createUser({ userId: 'maria' });
+    // One computer tries 10 usernames and is made to wait.
+    for (let i = 0; i < 10; i++) await loginFrom(from('203.0.113.7'), `guess${i}`, 'nope');
+    expect((await loginFrom(from('203.0.113.7'), 'maria')).status).toBe(429);
+
+    // Another computer is not affected.
+    const res = await loginFrom(from('198.51.100.20'), 'maria');
+
+    expect(res.status).toBe(200);
+  });
+
+  it("can't dodge the wait by sending its own X-Forwarded-For", async () => {
+    for (let i = 0; i < 10; i++) await loginFrom(from('203.0.113.7', `10.9.9.${i}`), `guess${i}`, 'nope');
+
+    const res = await loginFrom(from('203.0.113.7', '10.9.9.99'), 'someone', 'nope');
+
+    expect(res.status).toBe(429);
+  });
+
+  it("records the computer's address in the activity log", async () => {
+    await createUser({ userId: 'maria' });
+
+    await loginFrom(from('198.51.100.20', '10.9.9.9'), 'maria');
+
+    const entry = await AuditLog.findOne({ action: 'auth.login' }).lean();
+    expect(entry?.ip).toBe('198.51.100.20');
+  });
+});
+
 describe('the session cookie', () => {
   it('lets the user in to /me', async () => {
     const user = await createUser({ name: 'Juan' });
