@@ -72,7 +72,8 @@ Don't show the draft or ask for approval; go straight on.
 
 ## 7. Create the pull request
 
-1. Write the description to a temporary file outside the repo.
+1. Write the description to a temporary file outside the repo. Use the description exactly as written in
+   step 5. Don't add a "Generated with Claude Code" line, or any other footer, signature or attribution.
 2. Run `gh pr create --base <base> --head <branch> --title "<title>" --body-file <file>`.
 3. Delete the temporary file.
 
