@@ -4,6 +4,8 @@ import Button from '../../components/ui/Button'
 import Logo from '../../components/ui/Logo'
 import PickDateRangeDialog from '../../components/ui/PickDateRangeDialog'
 import SortSelect from '../../components/filters/SortSelect'
+import ColumnsMenu from '../../components/filters/ColumnsMenu'
+import { DAILY_REPORT_COLUMNS, applicableColumns, readHidden, visibleColumns, withHidden } from '../../utils/reportColumns'
 import { getErrorMessage } from '../../api/auth'
 import { exportDailyReport, getDailyReport } from '../../api/reports'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
@@ -35,6 +37,7 @@ const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 // from /reports/daily?date=YYYY-MM-DD. For a range (?from=&to=) each item also shows its
 // beginning balance when `from` starts and the net change. Pages on screen; Print prints every item.
 // ?sort= orders the rows (category by default, item ID, description or brand) on screen, in print and in Excel.
+// ?hide= hides columns (utils/reportColumns.ts) on screen, in print and in Excel.
 // The last finished request (see requestKey).
 interface ReportResponse {
   key: string | null
@@ -50,6 +53,8 @@ export default function DailyReportPage() {
   const from = searchParams.get('from') || to
   const isRange = from < to
   const sort = readSort(searchParams, DAILY_REPORT_SORTS)
+  const hidden = readHidden(searchParams, DAILY_REPORT_COLUMNS)
+  const columns = visibleColumns(DAILY_REPORT_COLUMNS, hidden, { isRange })
   // A new period or sort starts on page 1.
   const period = `${from}|${to}|${sort}`
   const [page, setPage] = useState({ period, number: 1 })
@@ -76,7 +81,7 @@ export default function DailyReportPage() {
     setIsExporting(true)
     setExportError('')
     try {
-      await exportDailyReport({ from, to, sort })
+      await exportDailyReport({ from, to, sort, hide: hidden })
     } catch (err) {
       setExportError(getErrorMessage(err, 'Could not export the report.'))
     } finally {
@@ -112,6 +117,11 @@ export default function DailyReportPage() {
                 else params.delete('sort')
                 setSearchParams(params)
               }}
+            />
+            <ColumnsMenu
+              columns={applicableColumns(DAILY_REPORT_COLUMNS, { isRange })}
+              hidden={hidden}
+              onChange={(next) => setSearchParams(withHidden(searchParams, next), { replace: true })}
             />
             <Button variant="secondary" onClick={() => setIsPickingDates(true)}>
               <Icon src={calendarIcon} />
@@ -172,32 +182,20 @@ export default function DailyReportPage() {
             <table className="report-table">
               <thead>
                 <tr>
-                  <th>Item description</th>
-                  <th>Brand name</th>
-                  <th>Category</th>
-                  {isRange && <th className="is-number">Beginning balance</th>}
-                  {isRange && <th className="is-number">Net change</th>}
-                  <th className="is-number">Ending balance</th>
-                  <th className="is-number">Last transaction date</th>
+                  {columns.map((column) => (
+                    <th key={column.key} className={column.isNumber ? 'is-number' : undefined}>
+                      {column.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {/* Every row is rendered so Print gets the whole report; the screen shows one page. */}
                 {rows.map((row, index) => (
                   <tr key={row._id} className={index >= first && index < last ? '' : 'screen-hidden'}>
-                    <td className="report-code">{row.code}</td>
-                    <td>{row.brand || '—'}</td>
-                    <td>{row.category || '—'}</td>
-                    {isRange && (
-                      <td className={`is-number ${row.beginningBalance! < 0 ? 'is-negative' : ''}`}>
-                        {formatNumber(row.beginningBalance)}
-                      </td>
-                    )}
-                    {isRange && <td className="is-number report-muted">{netChange(row)}</td>}
-                    <td className={`is-number report-balance ${row.endingBalance < 0 ? 'is-negative' : ''}`}>
-                      {formatNumber(row.endingBalance)}
-                    </td>
-                    <td className="is-number report-muted">{formatDate(row.lastTransactionDate)}</td>
+                    {columns.map((column) => (
+                      <DailyCell key={column.key} column={column.key} row={row} />
+                    ))}
                   </tr>
                 ))}
               </tbody>
@@ -257,12 +255,41 @@ export default function DailyReportPage() {
             setIsPickingDates(false)
             const params: Record<string, string> = next.from === next.to ? { date: next.to } : { ...next }
             if (sort) params.sort = sort
+            if (hidden.length) params.hide = hidden.join(',')
             setSearchParams(params)
           }}
         />
       )}
     </div>
   )
+}
+
+// One cell of a Daily Report row, by column key (utils/reportColumns.ts DAILY_REPORT_COLUMNS).
+function DailyCell({ column, row }: { column: string; row: DailyReportRow }) {
+  switch (column) {
+    case 'itemId':
+      return <td className="report-muted">{row.itemId || '—'}</td>
+    case 'description':
+      return <td className="report-code">{row.code}</td>
+    case 'brand':
+      return <td>{row.brand || '—'}</td>
+    case 'typeDesign':
+      return <td>{row.typeDesign || '—'}</td>
+    case 'category':
+      return <td>{row.category || '—'}</td>
+    case 'beginningBalance':
+      return <td className={`is-number ${row.beginningBalance! < 0 ? 'is-negative' : ''}`}>{formatNumber(row.beginningBalance)}</td>
+    case 'netChange':
+      return <td className="is-number report-muted">{netChange(row)}</td>
+    case 'endingBalance':
+      return (
+        <td className={`is-number report-balance ${row.endingBalance < 0 ? 'is-negative' : ''}`}>{formatNumber(row.endingBalance)}</td>
+      )
+    case 'lastTransactionDate':
+      return <td className="is-number report-muted">{formatDate(row.lastTransactionDate)}</td>
+    default:
+      return <td />
+  }
 }
 
 // "+3", "-2" or "0": ending minus beginning balance.
