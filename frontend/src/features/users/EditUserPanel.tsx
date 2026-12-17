@@ -4,7 +4,8 @@ import SegmentedControl from '../../components/ui/SegmentedControl'
 import SidePanel from '../../components/ui/SidePanel'
 import TextField from '../../components/ui/TextField'
 import { getErrorMessage } from '../../api/auth'
-import { updateUser, type UserChanges } from '../../api/users'
+import { unlockUser, updateUser, type UserChanges } from '../../api/users'
+import { formatTime, isLockedNow } from '../../utils/format'
 import { COST_CENTERS, userCostCenters } from '../../utils/costCenters'
 import { ROLE_LABELS } from '../../utils/roles'
 import { permissionsOf } from '../../utils/permissions'
@@ -27,9 +28,11 @@ interface EditUserPanelProps {
   user: User
   onClose: () => void
   onSaved: (user: User) => void
+  // After Unlock now: the user may sign in again.
+  onUnlocked: (id: User['_id']) => void
 }
 
-export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelProps) {
+export default function EditUserPanel({ user, onClose, onSaved, onUnlocked }: EditUserPanelProps) {
   const { user: me } = useAuth()
   const isAdmin = user.role === 'admin'
   // Only admins open User management, so someone is logged in.
@@ -40,6 +43,23 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
   const [error, setError] = useState('')
   const [formError, setFormError] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [isUnlocking, setIsUnlocking] = useState(false)
+  const [unlockedNow, setUnlockedNow] = useState(false)
+
+  // Unlock now: straight away, apart from Save changes.
+  async function handleUnlock() {
+    setFormError('')
+    setIsUnlocking(true)
+    try {
+      await unlockUser(user._id)
+      setUnlockedNow(true)
+      onUnlocked(user._id)
+    } catch (err) {
+      setFormError(getErrorMessage(err))
+    } finally {
+      setIsUnlocking(false)
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -91,6 +111,22 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
       {formError && (
         <div className="panel-alert panel-alert-error" role="alert">
           {formError}
+        </div>
+      )}
+
+      {isLockedNow(user.lockedUntil) && (
+        <div className="panel-alert users-lock-alert">
+          <p>
+            Locked out after too many wrong passwords. {user.name} can try again at {formatTime(user.lockedUntil!)}.
+          </p>
+          <Button variant="secondary" size="sm" onClick={handleUnlock} isLoading={isUnlocking}>
+            Unlock now
+          </Button>
+        </div>
+      )}
+      {unlockedNow && (
+        <div className="panel-alert panel-alert-success" role="status">
+          Unlocked. {user.name} can sign in now.
         </div>
       )}
 

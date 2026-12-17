@@ -4,7 +4,7 @@ import Button from '../../components/ui/Button'
 import { getErrorMessage } from '../../api/auth'
 import { getUsers } from '../../api/users'
 import { costCenterLabel, userCostCenters } from '../../utils/costCenters'
-import { formatDate } from '../../utils/format'
+import { formatDate, formatTime, isLockedNow } from '../../utils/format'
 import { ROLE_LABELS } from '../../utils/roles'
 import { permissionShortLabel, permissionsOf } from '../../utils/permissions'
 import userPlusIcon from '../../assets/icons/user-plus.svg'
@@ -55,6 +55,11 @@ export default function UsersPage() {
       ),
     )
     setSelectedId(null)
+  }
+
+  // Unlock in Edit user: the panel stays open and the row drops its Locked label.
+  function handleUnlocked(id: Id) {
+    setUsers((list) => list!.map((u) => (u._id === id ? { ...u, lockedUntil: null } : u)))
   }
 
   return (
@@ -136,6 +141,11 @@ export default function UsersPage() {
                           <span className={`users-status ${user.isActive ? '' : 'is-disabled'}`}>
                             {user.isActive ? 'Active' : 'Disabled'}
                           </span>
+                          {isLockedNow(user.lockedUntil) && (
+                            <span className="users-locked" title={`Too many wrong passwords. Can try again at ${formatTime(user.lockedUntil!)}.`}>
+                              Locked
+                            </span>
+                          )}
                         </td>
                       </tr>
                     )
@@ -148,7 +158,7 @@ export default function UsersPage() {
         </div>
       </section>
 
-      {selectedUser && <EditUserPanel key={selectedUser._id} user={selectedUser} onClose={() => setSelectedId(null)} onSaved={handleSaved} />}
+      {selectedUser && <EditUserPanel key={selectedUser._id} user={selectedUser} onClose={() => setSelectedId(null)} onSaved={handleSaved} onUnlocked={handleUnlocked} />}
     </div>
   )
 }

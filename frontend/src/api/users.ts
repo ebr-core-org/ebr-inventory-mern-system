@@ -29,6 +29,12 @@ export async function getUsers({ signal }: RequestOptions = {}): Promise<User[]>
   return data.users
 }
 
+// Lets a user locked out by wrong passwords try again at once. unlocked: whether they were locked.
+export async function unlockUser(id: Id): Promise<boolean> {
+  const { data } = await api.post<{ unlocked: boolean }>(`/users/${id}/unlock`)
+  return data.unlocked
+}
+
 // Edit user: { costCenters?, permissions?, isActive? }. Only non-admins have cost centers and
 // permissions, and admins can't disable themselves. Returns the saved user.
 export async function updateUser(id: Id, changes: UserChanges): Promise<User> {
