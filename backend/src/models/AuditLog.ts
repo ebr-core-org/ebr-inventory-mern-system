@@ -7,6 +7,7 @@ const ACTIONS = [
   'auth.logout',
   'user.create',
   'user.update',
+  'user.unlock',
   'item.create',
   'item.update',
   'item.archive',
