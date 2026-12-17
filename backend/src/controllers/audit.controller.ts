@@ -14,7 +14,7 @@ const TYPES = [
   { value: 'item', label: 'Items', actions: ACTIONS.filter((a) => a.startsWith('item.')) },
   { value: 'transaction', label: 'Transactions', actions: ['transaction.create', 'transaction.release', 'transaction.cancel', 'transaction.rollback', 'transaction.adjust', 'transaction.count_verified', 'receiving.create', 'batchout.create', 'receiving.redate', 'batchout.redate', 'transfer.create', 'transfer.rollback'] },
   { value: 'report', label: 'Reports', actions: ACTIONS.filter((a) => a.startsWith('report.')) },
-  { value: 'user', label: 'Users', actions: ['user.create', 'user.update'] },
+  { value: 'user', label: 'Users', actions: ['user.create', 'user.update', 'user.unlock'] },
 ];
 const DAY_MS = 24 * 60 * 60 * 1000;
 

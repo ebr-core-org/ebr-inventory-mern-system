@@ -74,6 +74,8 @@ export interface User {
   costCenter?: CostCenter | null
   isActive: boolean
   lastLoginAt?: IsoDate
+  // User management only: when an account locked out by wrong passwords may try again, or null.
+  lockedUntil?: IsoDate | null
   createdAt: IsoDate
   updatedAt?: IsoDate
 }

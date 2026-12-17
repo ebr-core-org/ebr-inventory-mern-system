@@ -5,7 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import pinoHttp from 'pino-http';
 import logger from './config/logger';
-import { clientOrigin } from './config/env';
+import { clientOrigin, trustProxy } from './config/env';
 import healthRoutes from './routes/health.routes';
 import authRoutes from './routes/auth.routes';
 import usersRoutes from './routes/users.routes';
@@ -20,6 +20,9 @@ import dashboardRoutes from './routes/dashboard.routes';
 import { notFound, errorHandler } from './middleware/error';
 
 const app = express();
+
+// Behind Render's proxy: read the user's address from X-Forwarded-For (config/env.ts trustProxy).
+app.set('trust proxy', trustProxy);
 
 // One log line per API request: method, URL, status, time taken and who made it.
 // Skips the health check and the live-updates stream (one long request per open tab).

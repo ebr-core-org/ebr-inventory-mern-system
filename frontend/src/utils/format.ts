@@ -12,6 +12,16 @@ export function formatDate(value: string | number | Date | null | undefined): st
   return value ? dateFormat.format(new Date(value)) : '—'
 }
 
+// A time today, in the user's time zone: "3:42 PM".
+const timeFormat = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' })
+export function formatTime(value: string | number | Date): string {
+  return timeFormat.format(new Date(value))
+}
+
+// Whether an account is locked out by wrong passwords now (User.lockedUntil).
+export const isLockedNow = (lockedUntil: string | null | undefined): boolean =>
+  Boolean(lockedUntil && new Date(lockedUntil).getTime() > Date.now())
+
 export function formatNumber(value: number | null | undefined): string {
   return numberFormat.format(value ?? 0)
 }

@@ -7,6 +7,7 @@ import HttpError from '../utils/httpError';
 import { record } from '../services/audit.service';
 import { parseObjectId } from '../utils/parse';
 import { disconnectUser } from '../services/events.service';
+import { lockedUntilByUser, unlockUser as clearUserLock } from '../services/loginThrottle.service';
 
 const { ROLES } = User;
 
@@ -42,10 +43,27 @@ export async function listUsers(req: Request, res: Response) {
     .sort({ name: 1, userId: 1 })
     .select('userId name role permissions costCenter costCenters isActive lastLoginAt createdAt')
     .lean();
-  res.json({ users });
+  // lockedUntil: when a user locked out by wrong passwords may try again, or null.
+  const locks = await lockedUntilByUser(users.map((u) => u.userId));
+  res.json({ users: users.map((u) => ({ ...u, lockedUntil: locks.get(u.userId) ?? null })) });
 }
 
-// PATCH /api/users/:id { costCenters?, permissions?, isActive? } — Edit user (admin). All apply
+// POST /api/users/:id/unlock — lets a user locked out by wrong passwords try again at once
+// (services/loginThrottle.service.ts unlockUser). Recorded only when they were locked.
+export async function unlockUser(req: Request, res: Response) {
+  const id = parseObjectId(req.params.id, 'User');
+  const user = await User.findById(id).select('userId name').lean();
+  if (!user) throw new HttpError(404, 'User not found');
+
+  const unlocked = await clearUserLock(user.userId);
+  if (unlocked) {
+    await record(req, { action: 'user.unlock', target: { type: 'user', id: user._id, label: `${user.name} (${user.userId})` } });
+  }
+  res.json({ unlocked });
+}
+
+// PATCH /api/users/:id { name?, costCenters?, permissions?, isActive? } — Edit user (admin). Any
+// user can be renamed, admins included. All apply
 // from the user's next request, since every request reloads the user: new cost centers
 // change the data they can switch to, new permissions change what they can open, and a disabled
 // account is signed out (middleware/auth.js) and can't sign in. Admins have no cost centers
@@ -57,7 +75,13 @@ export async function updateUser(req: Request, res: Response) {
   const user = await User.findById(id);
   if (!user) throw new HttpError(404, 'User not found');
 
-  const updates: { costCenters?: string[]; permissions?: string[]; isActive?: boolean } = {};
+  const updates: { name?: string; costCenters?: string[]; permissions?: string[]; isActive?: boolean } = {};
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name) throw new HttpError(400, 'Enter a name');
+    if (name.length > 80) throw new HttpError(400, 'Name must be at most 80 characters');
+    updates.name = name;
+  }
   if (body.costCenters !== undefined) {
     const costCenters = parseCostCenters(body.costCenters);
     if (user.role === 'admin') throw new HttpError(409, 'Admins switch between every cost center, so they have none to set.');

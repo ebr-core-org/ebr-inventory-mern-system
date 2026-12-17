@@ -114,12 +114,14 @@ For details on each feature, see [2026-12-16-milestone-1.md](2026-12-16-mileston
 - [x] Staging-to-main branch rule
 - [x] Maintenance scripts (delete archived items, BRR to Batch Out, re-date opening balances)
 - [x] "No brand" filter and new brands
+- [x] Admin unlock for accounts locked out by wrong passwords (PR #95)
 
 ## To be implemented
 
+- [ ] User login block attempt issue
 - [ ] End sessions on the server at sign-out
 - [ ] Security headers
-- [ ] Trust proxy setting for per-IP login limits
+- [x] Trust proxy setting for per-IP login limits (PR #94; after release, check the live Activity log shows real IPs)
 - [ ] Fixed JWT signing algorithm and secret strength check
 - [ ] Tests for preset lists, reservations page, audit log rules and Activity filters
 - [ ] Tests for bulk restore/mark/unmark, export contents, BIS/BRR lookups and dashboard per permission
