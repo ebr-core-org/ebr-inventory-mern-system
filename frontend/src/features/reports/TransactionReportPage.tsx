@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import Logo from '../../components/ui/Logo'
 import PickDateRangeDialog from '../../components/ui/PickDateRangeDialog'
+import ColumnsMenu from '../../components/filters/ColumnsMenu'
+import { TRANSACTION_REPORT_COLUMNS, applicableColumns, readHidden, visibleColumns, withHidden } from '../../utils/reportColumns'
 import { getErrorMessage } from '../../api/auth'
 import { exportTransactionReport, getTransactionReport } from '../../api/reports'
 import { formatNumber, todayInputValue } from '../../utils/format'
@@ -13,7 +15,7 @@ import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
 import Icon from '../../components/ui/Icon'
-import type { TransactionReport } from '../../api/types'
+import type { TransactionReport, TransactionReportRow } from '../../api/types'
 import '../transactions/TransactionsPage.css'
 import './DailyReportPage.css'
 
@@ -34,9 +36,41 @@ function periodText(from: string, to: string) {
   return from === to ? longDate.format(toDate(to)) : longDate.formatRange(toDate(from), toDate(to))
 }
 
+// "+3", "−2" or "0".
+const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
+
+// One cell of a Transaction Report row, by column key (utils/reportColumns.ts TRANSACTION_REPORT_COLUMNS).
+function TransactionCell({ column, row }: { column: string; row: TransactionReportRow }) {
+  switch (column) {
+    case 'itemId':
+      return <td className="report-muted">{row.itemId || '—'}</td>
+    case 'description':
+      return <td className="report-code">{row.code}</td>
+    case 'brand':
+      return <td>{row.brand || '—'}</td>
+    case 'typeDesign':
+      return <td>{row.typeDesign || '—'}</td>
+    case 'category':
+      return <td>{row.category || '—'}</td>
+    case 'in':
+      return <td className="is-number">{formatNumber(row.in)}</td>
+    case 'out':
+      return <td className="is-number">{formatNumber(row.out)}</td>
+    case 'adjust':
+      return <td className="is-number">{row.adjust ? signed(row.adjust) : '—'}</td>
+    case 'endingBalance':
+      return (
+        <td className={`is-number report-balance ${row.endingBalance < 0 ? 'is-negative' : ''}`}>{formatNumber(row.endingBalance)}</td>
+      )
+    default:
+      return <td />
+  }
+}
+
 // Transaction Report (design screen 08): the items that had IN, OUT or physical count entries in the chosen day or
 // range, with their totals and ending balance, from /reports/transactions?from=&to=.
-// Pages on screen; Print prints every item.
+// Pages on screen; Print prints every item. ?hide= hides columns (utils/reportColumns.ts) on screen,
+// in print and in Excel.
 // The last finished request (see requestKey).
 interface ReportResponse {
   key: string | null
@@ -50,6 +84,7 @@ export default function TransactionReportPage() {
   const from = searchParams.get('from') || searchParams.get('to') || todayInputValue()
   const to = searchParams.get('to') || from
   const period = `${from}|${to}`
+  const hidden = readHidden(searchParams, TRANSACTION_REPORT_COLUMNS)
   const [page, setPage] = useState({ period, number: 1 })
   // The last finished request; it's loading while that isn't the current request.
   const [response, setResponse] = useState<ReportResponse>({ key: null, data: null, error: '' })
@@ -74,7 +109,7 @@ export default function TransactionReportPage() {
     setIsExporting(true)
     setExportError('')
     try {
-      await exportTransactionReport({ from, to })
+      await exportTransactionReport({ from, to, hide: hidden })
     } catch (err) {
       setExportError(getErrorMessage(err, 'Could not export the report.'))
     } finally {
@@ -85,8 +120,9 @@ export default function TransactionReportPage() {
   const { data } = response
   const isLoading = response.key !== requestKey
   const rows = data?.rows ?? []
+  // Physical count adjustments (Adjust to Count) get a column only when there are any.
   const hasAdjust = rows.some((row) => row.adjust)
-  const signed = (n: number) => (n > 0 ? `+${formatNumber(n)}` : n < 0 ? `−${formatNumber(-n)}` : '0')
+  const columns = visibleColumns(TRANSACTION_REPORT_COLUMNS, hidden, { hasAdjust })
   // A new period starts on page 1.
   const pageNumber = page.period === period ? page.number : 1
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
@@ -104,6 +140,11 @@ export default function TransactionReportPage() {
             Back to reports
           </Link>
           <div className="page-actions">
+            <ColumnsMenu
+              columns={applicableColumns(TRANSACTION_REPORT_COLUMNS, { hasAdjust })}
+              hidden={hidden}
+              onChange={(next) => setSearchParams(withHidden(searchParams, next), { replace: true })}
+            />
             <Button variant="secondary" onClick={() => setIsPickingDates(true)}>
               <Icon src={calendarIcon} />
               Change dates
@@ -161,42 +202,37 @@ export default function TransactionReportPage() {
 
           <div className="report-table-wrap">
             <table className="report-table">
-              {/* Physical count adjustments (Adjust to Count) get a column only when there are any. */}
               <thead>
                 <tr>
-                  <th>Item description</th>
-                  <th>Brand name</th>
-                  <th>Type / design</th>
-                  <th className="is-number">In</th>
-                  <th className="is-number">Out</th>
-                  {hasAdjust && <th className="is-number">Count adj.</th>}
-                  <th className="is-number">Ending balance</th>
+                  {columns.map((column) => (
+                    <th key={column.key} className={column.isNumber ? 'is-number' : undefined}>
+                      {column.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
                 {/* Every row is rendered so Print gets the whole report; the screen shows one page. */}
                 {rows.map((row, index) => (
                   <tr key={row._id} className={index >= first && index < last ? '' : 'screen-hidden'}>
-                    <td className="report-code">{row.code}</td>
-                    <td>{row.brand || '—'}</td>
-                    <td>{row.typeDesign || '—'}</td>
-                    <td className="is-number">{formatNumber(row.in)}</td>
-                    <td className="is-number">{formatNumber(row.out)}</td>
-                    {hasAdjust && <td className="is-number">{row.adjust ? signed(row.adjust) : '—'}</td>}
-                    <td className={`is-number report-balance ${row.endingBalance < 0 ? 'is-negative' : ''}`}>
-                      {formatNumber(row.endingBalance)}
-                    </td>
+                    {columns.map((column) => (
+                      <TransactionCell key={column.key} column={column.key} row={row} />
+                    ))}
                   </tr>
                 ))}
               </tbody>
               {rows.length > 0 && (
                 <tfoot>
                   <tr>
-                    <td colSpan={3}>Total</td>
-                    <td className="is-number">{formatNumber(data!.totals.in)}</td>
-                    <td className="is-number">{formatNumber(data!.totals.out)}</td>
-                    {hasAdjust && <td className="is-number">{signed(data!.totals.adjust ?? 0)}</td>}
-                    <td />
+                    {/* "Total" under Item description, the totals under In, Out and Count adj. */}
+                    {columns.map((column) => {
+                      const totals = data!.totals
+                      if (column.key === 'description') return <td key={column.key}>Total</td>
+                      if (column.key === 'in') return <td key={column.key} className="is-number">{formatNumber(totals.in)}</td>
+                      if (column.key === 'out') return <td key={column.key} className="is-number">{formatNumber(totals.out)}</td>
+                      if (column.key === 'adjust') return <td key={column.key} className="is-number">{signed(totals.adjust ?? 0)}</td>
+                      return <td key={column.key} />
+                    })}
                   </tr>
                 </tfoot>
               )}
@@ -248,7 +284,7 @@ export default function TransactionReportPage() {
           onCancel={() => setIsPickingDates(false)}
           onConfirm={(next) => {
             setIsPickingDates(false)
-            setSearchParams(next)
+            setSearchParams(hidden.length ? { ...next, hide: hidden.join(',') } : next)
           }}
         />
       )}

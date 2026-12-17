@@ -125,6 +125,41 @@ describe('Daily Report', () => {
     expect(await sheetText(res.body)).toContain('2.25-17');
     expect(await AuditLog.countDocuments({ action: 'report.export' })).toBe(1);
   });
+
+  it("exports the page's columns in the page's order", async () => {
+    const res = await as(admin).get('/api/reports/daily/export?date=2026-11-20').buffer(true).parse(binary);
+    const { header } = await sheetRows(res.body);
+    expect(header).toEqual([
+      'ITEM ID',
+      'ITEM DESCRIPTION',
+      'BRAND NAME',
+      'TYPE / DESIGN',
+      'CATEGORY',
+      'ENDING BALANCE ',
+      'LAST TRANSACTION DATE',
+    ]);
+  });
+
+  it('leaves out the columns hidden on the page, but never the description or ending balance', async () => {
+    const res = await as(admin)
+      .get('/api/reports/daily/export?date=2026-11-20&hide=itemId,brand,typeDesign,category,description,endingBalance,bogus')
+      .buffer(true)
+      .parse(binary);
+    const { rows, header } = await sheetRows(res.body);
+    expect(header).toEqual(['ITEM DESCRIPTION', 'ENDING BALANCE ', 'LAST TRANSACTION DATE']);
+    expect(rows.find((row) => row[0] === '2.25-17')!.slice(0, 2)).toEqual(['2.25-17', 4]);
+    const log = await AuditLog.findOne({ action: 'report.export' }).lean();
+    expect(log!.details).toMatchObject({ hide: ['itemId', 'brand', 'typeDesign', 'category'] });
+  });
+
+  it('hides beginning balance and net change for a range', async () => {
+    const res = await as(admin)
+      .get('/api/reports/daily/export?from=2026-11-01&to=2026-11-20&hide=netChange,lastTransactionDate')
+      .buffer(true)
+      .parse(binary);
+    const { header } = await sheetRows(res.body);
+    expect(header.slice(5)).toEqual(['BEGINNING BALANCE ON November 1, 2026', 'ENDING BALANCE ']);
+  });
 });
 
 describe('Transaction Report', () => {
@@ -156,6 +191,35 @@ describe('Transaction Report', () => {
     const res = await as(admin).get('/api/reports/transactions/export?from=2026-11-01&to=2026-11-30').buffer(true).parse(binary);
     expect(res.headers['content-disposition']).toMatch(/EBR_Transaction_Report_Servitek_2-7_2026-11-01_to_2026-11-30\.xlsx/);
     expect(await AuditLog.countDocuments({ action: 'report.transactions_export' })).toBe(1);
+  });
+
+  it("exports the page's columns, with Count adjustment only when there is one", async () => {
+    const withCount = await as(admin).get('/api/reports/transactions/export?from=2026-11-06&to=2026-11-12').buffer(true).parse(binary);
+    expect((await sheetRows(withCount.body)).header).toEqual([
+      'ITEM ID',
+      'ITEM DESCRIPTION',
+      'BRAND NAME',
+      'TYPE / DESIGN',
+      'CATEGORY',
+      'IN (November 6, 2026 TO November 12, 2026)',
+      'OUT (November 6, 2026 TO November 12, 2026)',
+      'COUNT ADJUSTMENT',
+      'ENDING BALANCE AS OF November 12, 2026',
+    ]);
+    const noCount = await as(admin).get('/api/reports/transactions/export?from=2026-11-15&to=2026-11-15').buffer(true).parse(binary);
+    expect((await sheetRows(noCount.body)).header).not.toContain('COUNT ADJUSTMENT');
+  });
+
+  it('leaves out hidden columns and keeps the totals under IN and OUT', async () => {
+    const res = await as(admin)
+      .get('/api/reports/transactions/export?from=2026-11-06&to=2026-11-12&hide=itemId,brand,typeDesign,category')
+      .buffer(true)
+      .parse(binary);
+    const { rows, header } = await sheetRows(res.body);
+    expect(header[0]).toBe('ITEM DESCRIPTION');
+    expect(header.at(-1)).toBe('ENDING BALANCE AS OF November 12, 2026');
+    expect(rows.find((row) => row[0] === '2.25-17')).toEqual(['2.25-17', 4, 0, -4, 5]);
+    expect(rows.find((row) => row[0] === 'TOTAL')).toEqual(['TOTAL', 4, 0, -4]);
   });
 });
 
@@ -228,6 +292,16 @@ function binary(response: unknown, done: (err: Error | null, body: Buffer) => vo
   const chunks: Buffer[] = [];
   res.on('data', (chunk: Buffer) => chunks.push(chunk));
   res.on('end', () => done(null, Buffer.concat(chunks)));
+}
+
+// The first sheet's rows (cell values, from column A), and its header row: the one with ITEM DESCRIPTION.
+async function sheetRows(buffer: Buffer) {
+  const workbook = new ExcelJS.Workbook();
+  await workbook.xlsx.load(buffer as unknown as ArrayBuffer);
+  const rows: unknown[][] = [];
+  workbook.worksheets[0].eachRow((row) => rows.push((row.values as unknown[]).slice(1)));
+  const header = rows.find((row) => row.includes('ITEM DESCRIPTION'))!;
+  return { rows, header };
 }
 
 // Every cell's text in the workbook, for "does the export contain X" checks.

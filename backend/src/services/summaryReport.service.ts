@@ -339,11 +339,34 @@ function addReportTable(sheet: ExcelJS.Worksheet, columns: ReportColumn[], heade
   return headerRow;
 }
 
+// The columns of the Daily Report and Transaction Report pages, in their order. The keys are the
+// ones ?hide= uses (see the frontend's utils/reportColumns.ts); the exports follow the page.
+export const DAILY_REPORT_COLUMNS = [
+  'itemId',
+  'description',
+  'brand',
+  'typeDesign',
+  'category',
+  'beginningBalance',
+  'netChange',
+  'endingBalance',
+  'lastTransactionDate',
+];
+export const TRANSACTION_REPORT_COLUMNS = ['itemId', 'description', 'brand', 'typeDesign', 'category', 'in', 'out', 'adjust', 'endingBalance'];
+// Columns that can't be hidden.
+export const LOCKED_REPORT_COLUMNS = ['description', 'endingBalance'];
+
+// The given columns (keys above) that `available` has, in the given order.
+const pickColumns = (keys: string[], available: Record<string, ReportColumn | undefined>) =>
+  keys.map((key) => available[key]).filter((column): column is ReportColumn => Boolean(column));
+
 // Builds an .xlsx in the Summary Report layout, with the item ID and category in front, under the
 // report's title block (report.title, costCenterName, preparedBy; see addReportTable).
 // With beginningOf (a Daily Report for a range), each item's beginningBalance and the net change
 // come before the ending balance; the importer ignores those columns and the title block.
 // sortLabel, when given, names the rows' order in the subtitle (e.g. "Brand name (A–Z)").
+// columns (DAILY_REPORT_COLUMNS keys), when given, are the columns and their order, as on the
+// Daily Report page; without them it's the Summary Report layout the importer reads.
 export async function buildSummaryReport(
   items: ReportItem[],
   asOf: Date,
@@ -353,28 +376,29 @@ export async function buildSummaryReport(
     costCenterName,
     preparedBy,
     sortLabel,
-  }: ReportFor & { beginningOf?: Date | null; title?: string; sortLabel?: string } = {},
+    columns,
+  }: ReportFor & { beginningOf?: Date | null; title?: string; sortLabel?: string; columns?: string[] } = {},
 ) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(SHEET_NAME);
   const isRange = beginningOf && beginningOf.getTime() !== asOf.getTime();
+  const available: Record<string, ReportColumn | undefined> = {
+    itemId: { header: 'ITEM ID', key: 'itemId', width: 12 },
+    category: { header: 'CATEGORY', key: 'category', width: 22 },
+    description: { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
+    brand: { header: 'BRAND NAME', key: 'brand', width: 22 },
+    typeDesign: { header: 'TYPE / DESIGN', key: 'typeDesign', width: 16 },
+    beginningBalance: beginningOf
+      ? { header: `BEGINNING BALANCE ON ${longDate(beginningOf)}`, key: 'beginningBalance', width: 24 }
+      : undefined,
+    netChange: beginningOf ? { header: 'NET CHANGE', key: 'netChange', width: 14 } : undefined,
+    endingBalance: { header: `ENDING BALANCE `, key: 'balance', width: 22 },
+    lastTransactionDate: { header: 'LAST TRANSACTION DATE', key: 'lastTransactionDate', width: 22, style: { numFmt: 'mm/dd/yyyy' } },
+  };
+  const summaryLayout = ['itemId', 'category', 'description', 'brand', 'typeDesign', 'beginningBalance', 'netChange', 'endingBalance', 'lastTransactionDate'];
   addReportTable(
     sheet,
-    [
-      { header: 'ITEM ID', key: 'itemId', width: 12 },
-      { header: 'CATEGORY', key: 'category', width: 22 },
-      { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
-      { header: 'BRAND NAME', key: 'brand', width: 22 },
-      { header: 'TYPE / DESIGN', key: 'typeDesign', width: 16 },
-      ...(beginningOf
-        ? [
-            { header: `BEGINNING BALANCE ON ${longDate(beginningOf)}`, key: 'beginningBalance', width: 24 },
-            { header: 'NET CHANGE', key: 'netChange', width: 14 },
-          ]
-        : []),
-      { header: `ENDING BALANCE `, key: 'balance', width: 22 },
-      { header: 'LAST TRANSACTION DATE', key: 'lastTransactionDate', width: 22, style: { numFmt: 'mm/dd/yyyy' } },
-    ],
+    pickColumns(columns ?? summaryLayout, available),
     {
       title,
       // isRange: beginningOf is set.
@@ -401,12 +425,13 @@ export async function buildSummaryReport(
 
 // Builds the Transaction Report .xlsx: each item's IN and OUT for the period, its ending
 // balance at the end of `to`, and a TOTAL row, under the report's title block.
+// columns (TRANSACTION_REPORT_COLUMNS keys) are the columns and their order, as on the page.
 export async function buildTransactionReport(
   rows: ReportItem[],
   totals: { in: number; out: number; adjust: number },
   from: Date,
   to: Date,
-  { costCenterName, preparedBy }: ReportFor = {},
+  { costCenterName, preparedBy, columns = TRANSACTION_REPORT_COLUMNS }: ReportFor & { columns?: string[] } = {},
 ) {
   const period = from.getTime() === to.getTime() ? longDate(to) : `${longDate(from)} TO ${longDate(to)}`;
   const isSingleDay = from.getTime() === to.getTime();
@@ -414,17 +439,17 @@ export async function buildTransactionReport(
   const sheet = workbook.addWorksheet('Transaction Report');
   addReportTable(
     sheet,
-    [
-      { header: 'ITEM ID', key: 'itemId', width: 12 },
-      { header: 'CATEGORY', key: 'category', width: 22 },
-      { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
-      { header: 'BRAND NAME', key: 'brand', width: 22 },
-      { header: 'TYPE / DESIGN', key: 'typeDesign', width: 16 },
-      { header: `IN (${period})`, key: 'in', width: 18 },
-      { header: `OUT (${period})`, key: 'out', width: 18 },
-      { header: 'COUNT ADJUSTMENT', key: 'adjust', width: 18 },
-      { header: `ENDING BALANCE AS OF ${longDate(to)}`, key: 'endingBalance', width: 22 },
-    ],
+    pickColumns(columns, {
+      itemId: { header: 'ITEM ID', key: 'itemId', width: 12 },
+      category: { header: 'CATEGORY', key: 'category', width: 22 },
+      description: { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
+      brand: { header: 'BRAND NAME', key: 'brand', width: 22 },
+      typeDesign: { header: 'TYPE / DESIGN', key: 'typeDesign', width: 16 },
+      in: { header: `IN (${period})`, key: 'in', width: 18 },
+      out: { header: `OUT (${period})`, key: 'out', width: 18 },
+      adjust: { header: 'COUNT ADJUSTMENT', key: 'adjust', width: 18 },
+      endingBalance: { header: `ENDING BALANCE AS OF ${longDate(to)}`, key: 'endingBalance', width: 22 },
+    }),
     {
       title: 'Transaction Report',
       subtitle: `For ${periodText(from, to)}`,
