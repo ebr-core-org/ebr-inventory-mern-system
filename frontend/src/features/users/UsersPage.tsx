@@ -46,6 +46,7 @@ export default function UsersPage() {
               ...u,
               // Field by field rather than ...saved: a saved user without the old single costCenter
               // must clear it here too.
+              name: saved.name,
               costCenter: saved.costCenter,
               costCenters: saved.costCenters,
               permissions: saved.permissions,

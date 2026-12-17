@@ -117,6 +117,7 @@ For details on each feature, see [2026-12-16-milestone-1.md](2026-12-16-mileston
 
 ## To be implemented
 
+- [ ] User login block attempt issue
 - [ ] End sessions on the server at sign-out
 - [ ] Security headers
 - [ ] Trust proxy setting for per-IP login limits

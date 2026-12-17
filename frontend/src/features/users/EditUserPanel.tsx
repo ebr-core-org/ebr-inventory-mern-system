@@ -19,7 +19,8 @@ const STATUS_OPTIONS: SegmentedOption<'active' | 'disabled'>[] = [
   { value: 'disabled', label: 'Disable', tone: 'danger' },
 ]
 
-// Opened by clicking a row on User management. Warehouse users and encoders get cost
+// Opened by clicking a row on User management. Anyone can be renamed, admins included.
+// Warehouse users and encoders get cost
 // centers and permissions (admins have neither: they switch between all cost centers and can
 // do everything), and any account but your own can be disabled. All apply from the user's
 // next request.
@@ -34,6 +35,8 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
   const isAdmin = user.role === 'admin'
   // Only admins open User management, so someone is logged in.
   const isMe = user._id === me!._id
+  const [name, setName] = useState(user.name)
+  const [nameError, setNameError] = useState('')
   const [costCenters, setCostCenters] = useState(() => userCostCenters(user))
   const [permissions, setPermissions] = useState(() => permissionsOf(user))
   const [isActive, setIsActive] = useState(user.isActive)
@@ -44,8 +47,11 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setFormError('')
+    const trimmedName = name.trim()
+    if (!trimmedName) return setNameError('Enter a name')
     if (!isAdmin && !costCenters.length) return setError('Pick at least one cost center')
     const changes: UserChanges = {}
+    if (trimmedName !== user.name) changes.name = trimmedName
     // In the COST_CENTERS order, so the comparison doesn't depend on the order they were ticked.
     const picked = COST_CENTERS.map((c) => c.value).filter((c) => costCenters.includes(c))
     if (!isAdmin && picked.join() !== userCostCenters(user).join()) changes.costCenters = picked
@@ -72,20 +78,14 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
       as="form"
       bodyProps={{ onSubmit: handleSubmit, noValidate: true }}
       footer={
-        isAdmin && isMe ? (
+        <>
           <Button variant="secondary" onClick={onClose}>
-            Close
+            Cancel
           </Button>
-        ) : (
-          <>
-            <Button variant="secondary" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" isLoading={isSaving}>
-              Save changes
-            </Button>
-          </>
-        )
+          <Button type="submit" isLoading={isSaving}>
+            Save changes
+          </Button>
+        </>
       }
     >
       {formError && (
@@ -94,7 +94,19 @@ export default function EditUserPanel({ user, onClose, onSaved }: EditUserPanelP
         </div>
       )}
 
-      <TextField label="Name" readOnly tabIndex={-1} value={user.name} />
+      <TextField
+        label="Full name"
+        name="name"
+        required
+        autoComplete="off"
+        maxLength={80}
+        value={name}
+        onChange={(event) => {
+          setName(event.target.value)
+          setNameError('')
+        }}
+        error={nameError}
+      />
       <div className="panel-row">
         <TextField label="User ID" readOnly tabIndex={-1} value={user.userId} />
         <TextField label="Role" readOnly tabIndex={-1} value={ROLE_LABELS[user.role] ?? user.role} />

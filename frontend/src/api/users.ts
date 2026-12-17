@@ -11,6 +11,7 @@ export interface NewUser {
 }
 
 export interface UserChanges {
+  name?: string
   costCenters?: CostCenter[]
   permissions?: Permission[]
   isActive?: boolean
@@ -29,8 +30,9 @@ export async function getUsers({ signal }: RequestOptions = {}): Promise<User[]>
   return data.users
 }
 
-// Edit user: { costCenters?, permissions?, isActive? }. Only non-admins have cost centers and
-// permissions, and admins can't disable themselves. Returns the saved user.
+// Edit user: { name?, costCenters?, permissions?, isActive? }. Anyone can be renamed. Only
+// non-admins have cost centers and permissions, and admins can't disable themselves. Returns
+// the saved user.
 export async function updateUser(id: Id, changes: UserChanges): Promise<User> {
   const { data } = await api.patch<{ user: User }>(`/users/${id}`, changes)
   return data.user

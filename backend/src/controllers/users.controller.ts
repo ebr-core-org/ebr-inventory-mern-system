@@ -45,7 +45,8 @@ export async function listUsers(req: Request, res: Response) {
   res.json({ users });
 }
 
-// PATCH /api/users/:id { costCenters?, permissions?, isActive? } — Edit user (admin). All apply
+// PATCH /api/users/:id { name?, costCenters?, permissions?, isActive? } — Edit user (admin). Any
+// user can be renamed, admins included. All apply
 // from the user's next request, since every request reloads the user: new cost centers
 // change the data they can switch to, new permissions change what they can open, and a disabled
 // account is signed out (middleware/auth.js) and can't sign in. Admins have no cost centers
@@ -57,7 +58,13 @@ export async function updateUser(req: Request, res: Response) {
   const user = await User.findById(id);
   if (!user) throw new HttpError(404, 'User not found');
 
-  const updates: { costCenters?: string[]; permissions?: string[]; isActive?: boolean } = {};
+  const updates: { name?: string; costCenters?: string[]; permissions?: string[]; isActive?: boolean } = {};
+  if (body.name !== undefined) {
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name) throw new HttpError(400, 'Enter a name');
+    if (name.length > 80) throw new HttpError(400, 'Name must be at most 80 characters');
+    updates.name = name;
+  }
   if (body.costCenters !== undefined) {
     const costCenters = parseCostCenters(body.costCenters);
     if (user.role === 'admin') throw new HttpError(409, 'Admins switch between every cost center, so they have none to set.');
