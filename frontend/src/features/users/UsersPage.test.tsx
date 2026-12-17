@@ -90,6 +90,28 @@ it('shows the new permissions after they are saved', async () => {
   expect(itemsCheckbox()).not.toBeChecked()
 })
 
+it("renames a user and shows the new name in the table", async () => {
+  const user = userEvent.setup()
+  await user.click(await graceRow())
+  const nameField = screen.getByRole('textbox', { name: /Full name/ })
+  await user.clear(nameField)
+  await user.type(nameField, '  Grace Hopper ')
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  expect(patched).toEqual([{ name: 'Grace Hopper' }])
+  expect(await screen.findByRole('row', { name: 'Grace Hopper, edit user' })).toBeInTheDocument()
+})
+
+it("won't save a blank name", async () => {
+  const user = userEvent.setup()
+  await user.click(await graceRow())
+  await user.clear(screen.getByRole('textbox', { name: /Full name/ }))
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  expect(await screen.findByText('Enter a name')).toBeInTheDocument()
+  expect(patched).toEqual([])
+})
+
 const juanRow = () => screen.findByRole('row', { name: 'Juan, edit user' })
 
 it('shows locked accounts and unlocks them', async () => {
