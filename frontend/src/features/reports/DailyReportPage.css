@@ -3,6 +3,42 @@
   background: var(--color-bg);
 }
 
+/* Daily and Transaction Report: the card fills the page, and the table is centered in it, only
+   as wide as its columns need. BIS Lookup and Reconcile share .report-page and stay centered. */
+.report-page.is-wide {
+  align-items: stretch;
+}
+
+.report-page.is-wide .report-card {
+  max-width: none;
+}
+
+@media screen and (min-width: 769px) {
+  .report-page.is-wide {
+    padding: var(--space-4);
+  }
+
+  .report-page.is-wide .report-table-wrap {
+    justify-self: center;
+    max-width: 100%;
+  }
+
+  .report-page.is-wide .report-table {
+    width: auto;
+  }
+
+  .report-page.is-wide .report-table th,
+  .report-page.is-wide .report-table td {
+    padding-right: var(--space-3);
+    padding-left: var(--space-3);
+  }
+
+  /* Long names wrap instead of widening the table. */
+  .report-page.is-wide .report-code {
+    width: 280px;
+  }
+}
+
 .report-toolbar {
   display: flex;
   gap: var(--space-3);
@@ -24,11 +60,24 @@
   color: var(--color-text);
 }
 
+/* The Daily Report's search box and Filter button, with the active filters under them. */
+.report-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.report-filters .search-input {
+  min-width: 0;
+  max-width: 480px;
+}
+
 .report-card {
   display: grid;
   gap: var(--space-6);
   width: 100%;
-  max-width: 880px;
+  max-width: 980px;
   padding: var(--space-8);
   background: var(--color-surface);
   border: 1px solid var(--color-border);

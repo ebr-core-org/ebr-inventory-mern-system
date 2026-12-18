@@ -38,7 +38,9 @@ function addedByOptions(users: ItemFacets['addedBy'] | undefined, draft: Filters
 
 // The item filter of the Transactions and Items pages (see utils/filters.js).
 // withEntryFilters adds transaction type and date range (Transactions page only).
-// withStock: false hides stock status (encoders don't see stock). withAdded: the "Added today"
+// withStock: false hides stock status (encoders don't see stock). withStockCounts: false
+// hides the stock counts, which are for today's balance (the Daily Report can be for a past day).
+// withAdded: the "Added today"
 // and "Added by" filters (Items page only). withChecked: the Balance filter (marked correct or not;
 // Items page only). withTransacted: the Last transaction filter (has one or not; Items page only,
 // for users who see stock). align: see FilterPopover.
@@ -49,6 +51,7 @@ interface FilterDropdownProps {
   onApply: (filters: Filters) => void
   withEntryFilters?: boolean
   withStock?: boolean
+  withStockCounts?: boolean
   withAdded?: boolean
   withChecked?: boolean
   withTransacted?: boolean
@@ -60,6 +63,7 @@ export default function FilterDropdown({
   onApply,
   withEntryFilters = false,
   withStock = true,
+  withStockCounts = true,
   withAdded = false,
   withChecked = false,
   withTransacted = false,
@@ -116,8 +120,8 @@ export default function FilterDropdown({
                       onChange={() => set({ stock: option.value })}
                     />
                     <span className="filter-option-label">{option.label}</span>
-                    {option.value && facets && (
-                      <span className="filter-option-count">{formatNumber(facets.stock![option.value as keyof StockCounts])}</span>
+                    {option.value && withStockCounts && facets?.stock && (
+                      <span className="filter-option-count">{formatNumber(facets.stock[option.value as keyof StockCounts])}</span>
                     )}
                   </label>
                 ))}

@@ -46,7 +46,7 @@ router.get('/', canViewItems, listItems);
 router.get('/search', requirePermission('addTransactions', 'reconcile'), searchItems);
 router.get('/by-item-id/:itemId', canAddTransactions, findByItemId);
 // The filter dropdown on the Items and Transactions pages.
-router.get('/facets', requirePermission('viewItems', 'addTransactions', 'viewTransactions'), listFacets);
+router.get('/facets', requirePermission('viewItems', 'addTransactions', 'viewTransactions', 'viewDailyReport'), listFacets);
 router.get('/export', adminOnly, exportItems);
 // The Items page's item list (no stock) as Excel.
 router.get('/export/list', canViewItems, exportItemList);

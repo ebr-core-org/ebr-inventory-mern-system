@@ -365,6 +365,7 @@ const pickColumns = (keys: string[], available: Record<string, ReportColumn | un
 // With beginningOf (a Daily Report for a range), each item's beginningBalance and the net change
 // come before the ending balance; the importer ignores those columns and the title block.
 // sortLabel, when given, names the rows' order in the subtitle (e.g. "Brand name (A–Z)").
+// filterLabel, when given, says what the rows were filtered by, so a partial report shows it is one.
 // columns (DAILY_REPORT_COLUMNS keys), when given, are the columns and their order, as on the
 // Daily Report page; without them it's the Summary Report layout the importer reads.
 export async function buildSummaryReport(
@@ -376,8 +377,9 @@ export async function buildSummaryReport(
     costCenterName,
     preparedBy,
     sortLabel,
+    filterLabel,
     columns,
-  }: ReportFor & { beginningOf?: Date | null; title?: string; sortLabel?: string; columns?: string[] } = {},
+  }: ReportFor & { beginningOf?: Date | null; title?: string; sortLabel?: string; filterLabel?: string; columns?: string[] } = {},
 ) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet(SHEET_NAME);
@@ -402,7 +404,11 @@ export async function buildSummaryReport(
     {
       title,
       // isRange: beginningOf is set.
-      subtitle: [isRange ? `For ${periodText(beginningOf!, asOf)}` : `As of ${longDate(asOf)}`, sortLabel && `sorted by ${sortLabel}`]
+      subtitle: [
+        isRange ? `For ${periodText(beginningOf!, asOf)}` : `As of ${longDate(asOf)}`,
+        sortLabel && `sorted by ${sortLabel}`,
+        filterLabel && `filtered by ${filterLabel}`,
+      ]
         .filter(Boolean)
         .join(' · '),
       costCenterName,
