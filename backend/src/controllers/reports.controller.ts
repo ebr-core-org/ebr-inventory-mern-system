@@ -7,6 +7,7 @@ import {
   buildTransactionReport,
   buildReconcileReport,
   buildStockcard,
+  buildWarehouseReport,
   DAILY_REPORT_COLUMNS,
   TRANSACTION_REPORT_COLUMNS,
   LOCKED_REPORT_COLUMNS,
@@ -14,7 +15,7 @@ import {
 import { record } from '../services/audit.service';
 import { parseDay, today, parseObjectId, allWordsFilter, searchWords } from '../utils/parse';
 import { NO_BRAND, entryMatch, itemConditions, listParam, stockCheck } from '../utils/filters';
-import { costCenterFileName, costCenterLabel, type CostCenter } from '../config/costCenters';
+import { COST_CENTERS, costCenterFileName, costCenterLabel, userCostCenters, type CostCenter } from '../config/costCenters';
 import HttpError from '../utils/httpError';
 
 const { ACTIVE } = Item;
@@ -67,13 +68,14 @@ function dailySort(query: Query) {
   return DAILY_SORTS[value];
 }
 
-// The Daily Report's item filter: ?search=&category=&brand=&stock= (category and brand repeatable).
+// The item filter of the Daily Report and All Warehouses Balance: ?search=&category=&brand=&stock= (category and brand repeatable).
 // stock is checked against the report's ending balance, not the item's balance today.
+// searchFields: the item fields ?search= looks in.
 // label: the filters as text for the export ("Category: TUBES, Brand: IZUMI"), '' when none are set.
-function dailyFilter(query: Query) {
+function reportFilter(query: Query, searchFields: string[]) {
   const { category, brand } = query;
   const conditions = itemConditions({ category, brand });
-  const search = allWordsFilter(query.search, ['itemId', 'code', 'brand', 'typeDesign']);
+  const search = allWordsFilter(query.search, searchFields);
   if (search) conditions.push(search);
   const stock = stockCheck(query.stock);
   const categories = listParam(category);
@@ -88,6 +90,8 @@ function dailyFilter(query: Query) {
     .join(', ');
   return { conditions, stock, label };
 }
+
+const dailyFilter = (query: Query) => reportFilter(query, ['itemId', 'code', 'brand', 'typeDesign']);
 
 // Every active item in the cost center that matches `filter`, with its ending balance at the end of `to` and the date of
 // its last transaction up to then. For a range (from < to) also its beginning balance: the stock
@@ -183,6 +187,130 @@ export async function exportDailyReport(req: Request, res: Response) {
   await record(req, { action: 'report.export', details });
   res
     .attachment(`EBR_Daily_Report_${costCenterFileName(req.costCenter!)}_${period}.xlsx`)
+    .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    .send(Buffer.from(buffer));
+}
+
+// All Warehouses Balance: one product's balance in each warehouse that carries it.
+interface WarehouseRow {
+  code: string;
+  category: string;
+  brand: string;
+  // Cost center → balance. A warehouse that doesn't carry the product has no entry (0 means no stock).
+  balances: Record<string, number>;
+  total: number;
+}
+
+// All Warehouses Balance orders (?sort=), like DAILY_SORTS. Keep in step with frontend utils/sorts.ts
+// WAREHOUSE_REPORT_SORTS.
+export const WAREHOUSE_SORTS: Record<string, { label: string; fields: ('category' | 'code' | 'brand')[] }> = {
+  '': { label: 'Category (A–Z)', fields: ['category', 'code', 'brand'] },
+  description: { label: 'Item description (A–Z)', fields: ['code', 'brand', 'category'] },
+  brand: { label: 'Brand name (A–Z)', fields: ['brand', 'code', 'category'] },
+};
+
+function warehouseSort(query: Query) {
+  const value = String(query.sort ?? '');
+  if (!Object.hasOwn(WAREHOUSE_SORTS, value)) throw new HttpError(400, 'Sort must be description or brand');
+  return WAREHOUSE_SORTS[value];
+}
+
+// "2" before "10", case ignored, as the Daily Report's collation sorts.
+const naturalOrder = new Intl.Collator('en', { numeric: true });
+
+// The active items of `costCenters` with their balances at the end of `date`, one row per product.
+// Each warehouse's copy of a product is its own item with its own item ID, so products are matched
+// by description, brand and category. Several copies in one warehouse are added up.
+async function warehouseRows(
+  costCenters: CostCenter[],
+  date: Date,
+  { fields }: (typeof WAREHOUSE_SORTS)[string],
+  { conditions, stock }: ReturnType<typeof reportFilter>,
+) {
+  const items = await Item.find({ $and: [{ costCenter: { $in: costCenters }, ...ACTIVE }, ...conditions] })
+    .select('costCenter category code brand')
+    .lean<(ReportItemRow & { costCenter: CostCenter })[]>();
+  const balances = await balancesBy(items.map((item) => item._id), { $lte: date });
+
+  const products = new Map<string, WarehouseRow>();
+  for (const { _id, costCenter, code, ...item } of items) {
+    const category = item.category ?? '';
+    const brand = item.brand ?? '';
+    const key = JSON.stringify([code, brand, category]);
+    let row = products.get(key);
+    if (!row) products.set(key, (row = { code, category, brand, balances: {}, total: 0 }));
+    const balance = balances.get(String(_id))?.balance ?? 0;
+    row.balances[costCenter] = (row.balances[costCenter] ?? 0) + balance;
+    row.total += balance;
+  }
+
+  const rows = [...products.values()].filter((row) => !stock || stock.matches(row.total));
+  return rows.sort((a, b) => {
+    for (const field of fields) {
+      const order = naturalOrder.compare(a[field], b[field]);
+      if (order) return order;
+    }
+    return 0;
+  });
+}
+
+// What both All Warehouses Balance endpoints read. The warehouses are always the signed-in user's own
+// (admins: every one); ?hide= can only take some of them away.
+// allowed: every warehouse the user may open. warehouses: the ones not hidden, which the rows, totals
+// and stock status are about. columns / hidden: the column keys shown and hidden.
+async function warehouseBalances(req: Request) {
+  const date = req.query.date ? parseDay(req.query.date, 'Report date') : today();
+  const sort = warehouseSort(req.query);
+  // No item ID search: an ID is one warehouse's copy, so the product's other balances would go missing.
+  const filter = reportFilter(req.query, ['code', 'brand']);
+  const own = userCostCenters(req.user);
+  const allowed = COST_CENTERS.filter(({ value }) => own.includes(value));
+  const isWarehouse = (key: string) => allowed.some(({ value }) => value === key);
+
+  const allColumns = ['description', 'category', 'brand', ...allowed.map(({ value }) => value), 'total'];
+  let hidden = hiddenColumns(req.query, allColumns);
+  // At least one warehouse is always shown: hiding every one hides none (as readHiddenWarehouses in
+  // frontend utils/reportColumns.ts).
+  if (allowed.every(({ value }) => hidden.includes(value))) hidden = hidden.filter((key) => !isWarehouse(key));
+  const warehouses = allowed.filter(({ value }) => !hidden.includes(value));
+  return {
+    date,
+    sort,
+    filter,
+    allowed,
+    warehouses,
+    hidden: allColumns.filter((key) => hidden.includes(key)),
+    columns: allColumns.filter((key) => !hidden.includes(key)),
+    rows: await warehouseRows(warehouses.map(({ value }) => value), date, sort, filter),
+  };
+}
+
+// GET /api/reports/warehouses?date=YYYY-MM-DD&sort=&search=&category=&brand=&stock=&hide= — All
+// Warehouses Balance. stock is checked against the total. hide: column keys; a hidden warehouse is left
+// out of the balances and total, but `warehouses` still lists it for the Columns menu.
+export async function warehouseReport(req: Request, res: Response) {
+  const { date, allowed, rows } = await warehouseBalances(req);
+  res.json({ from: date, to: date, generatedAt: new Date(), preparedBy: req.user!.name, warehouses: allowed, rows });
+}
+
+// GET /api/reports/warehouses/export — the same report as an .xlsx.
+export async function exportWarehouseReport(req: Request, res: Response) {
+  const { date, sort, filter, warehouses, hidden, columns, rows } = await warehouseBalances(req);
+  const buffer = await buildWarehouseReport(rows, warehouses, date, {
+    costCenterName:
+      warehouses.length === COST_CENTERS.length ? 'All warehouses' : warehouses.map(({ label }) => label).join(', '),
+    preparedBy: req.user!.name,
+    sortLabel: sort.label,
+    filterLabel: filter.label,
+    columns,
+  });
+  const details: Record<string, unknown> = { date: dayText(date), count: rows.length };
+  if (filter.label) details.filtered = true;
+  if (req.query.sort) details.sort = String(req.query.sort);
+  if (hidden.length) details.hide = hidden;
+  await record(req, { action: 'report.warehouses_export', details });
+  res
+    .attachment(`EBR_All_Warehouses_Balance_${dayText(date)}.xlsx`)
     .type('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
     .send(Buffer.from(buffer));
 }

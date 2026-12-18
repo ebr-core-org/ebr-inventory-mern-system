@@ -149,6 +149,7 @@ const ACTION_LABELS: Record<string, string> = {
   'report.transactions_export': 'Exported Transaction Report',
   'report.reconcile_export': 'Exported Reconcile Report',
   'report.stockcard_export': 'Exported Stockcard',
+  'report.warehouses_export': 'Exported All Warehouses Balance',
 }
 
 const FIELD_LABELS: Record<string, string> = {
@@ -580,6 +581,7 @@ function Details({ entry }: { entry: AuditEntry }) {
     case 'item.list_export':
       return `${pluralize(d.count!, 'item')}${d.filtered ? ' · filtered' : ''}`
     case 'report.export':
+    case 'report.warehouses_export':
       return `${d.from ? `${formatDate(`${d.from}T00:00:00Z`)} – ` : 'As of '}${formatDate(`${d.date}T00:00:00Z`)} · ${pluralize(d.count!, 'item')}${d.filtered ? ' · filtered' : ''}`
     case 'report.transactions_export': {
       const day = (value?: string) => formatDate(`${value}T00:00:00Z`)

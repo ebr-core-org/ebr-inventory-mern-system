@@ -483,6 +483,22 @@ export interface DailyReport extends ReportMeta {
   negativeCount: number
 }
 
+// One product on the All Warehouses Balance report.
+export interface WarehouseReportRow {
+  code: string
+  category: string
+  brand: string
+  // Only the warehouses that carry the product (0 means no stock) and aren't hidden.
+  balances: Partial<Record<CostCenter, number>>
+  total: number
+}
+
+export interface WarehouseReport extends ReportMeta {
+  // Every warehouse the user may open, hidden ones too (for the Columns menu).
+  warehouses: { value: CostCenter; label: string }[]
+  rows: WarehouseReportRow[]
+}
+
 export interface TransactionReportRow extends Omit<DailyReportRow, 'lastTransactionDate' | 'beginningBalance'> {
   in: number
   out: number

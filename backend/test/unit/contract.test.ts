@@ -104,6 +104,11 @@ describe('sorts and filters', () => {
     expect(frontend.sorts.DAILY_REPORT_SORTS).toEqual(daily);
   });
 
+  it('offer the All Warehouses Balance sorts the API accepts, with the same labels', () => {
+    const sorts = Object.entries(backend.reports.WAREHOUSE_SORTS).map(([value, { label }]) => ({ value, label }));
+    expect(frontend.sorts.WAREHOUSE_REPORT_SORTS).toEqual(sorts);
+  });
+
   it('use the same "No brand" value', () => {
     expect(frontend.filters.NO_BRAND).toBe(backend.filters.NO_BRAND);
   });

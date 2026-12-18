@@ -60,7 +60,7 @@
   color: var(--color-text);
 }
 
-/* The Daily Report's search box and Filter button, with the active filters under them. */
+/* A report's search box and Filter button, with the active filters under them. */
 .report-filters {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -229,6 +229,20 @@
 @media print {
   @page {
     margin: 12mm;
+  }
+
+  /* All Warehouses Balance: a column per warehouse needs the wide side of the paper. */
+  @page wide {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  .report-page.prints-landscape {
+    page: wide;
+  }
+
+  .report-page.prints-landscape .report-table th {
+    white-space: normal;
   }
 
   .report-page {

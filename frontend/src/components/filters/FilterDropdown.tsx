@@ -40,6 +40,7 @@ function addedByOptions(users: ItemFacets['addedBy'] | undefined, draft: Filters
 // withEntryFilters adds transaction type and date range (Transactions page only).
 // withStock: false hides stock status (encoders don't see stock). withStockCounts: false
 // hides the stock counts, which are for today's balance (the Daily Report can be for a past day).
+// allWarehouses: offer the choices of every warehouse the user has, not just the one on screen.
 // withAdded: the "Added today"
 // and "Added by" filters (Items page only). withChecked: the Balance filter (marked correct or not;
 // Items page only). withTransacted: the Last transaction filter (has one or not; Items page only,
@@ -52,6 +53,7 @@ interface FilterDropdownProps {
   withEntryFilters?: boolean
   withStock?: boolean
   withStockCounts?: boolean
+  allWarehouses?: boolean
   withAdded?: boolean
   withChecked?: boolean
   withTransacted?: boolean
@@ -64,6 +66,7 @@ export default function FilterDropdown({
   withEntryFilters = false,
   withStock = true,
   withStockCounts = true,
+  allWarehouses = false,
   withAdded = false,
   withChecked = false,
   withTransacted = false,
@@ -75,7 +78,7 @@ export default function FilterDropdown({
   // Fetched on every open, so the counts are current.
   function loadFacets() {
     setFacetsError(false)
-    getItemFacets()
+    getItemFacets({ allWarehouses })
       .then(setFacets)
       .catch(() => setFacetsError(true))
   }

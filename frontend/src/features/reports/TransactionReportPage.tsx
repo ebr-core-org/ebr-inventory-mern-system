@@ -48,8 +48,6 @@ function TransactionCell({ column, row }: { column: string; row: TransactionRepo
       return <td className="report-code">{row.code}</td>
     case 'brand':
       return <td>{row.brand || '—'}</td>
-    case 'typeDesign':
-      return <td>{row.typeDesign || '—'}</td>
     case 'category':
       return <td>{row.category || '—'}</td>
     case 'in':

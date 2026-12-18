@@ -28,6 +28,7 @@ export default function ReportsPage() {
         </header>
         <div className="reports-grid">
           {can(user, 'viewDailyReport') && <DailyReportCard />}
+          {can(user, 'viewDailyReport') && <WarehouseReportCard />}
           {can(user, 'viewTransactionReport') && <TransactionReportCard />}
           {can(user, 'viewTransactionReport') && <StockcardCard />}
         </div>
@@ -104,6 +105,28 @@ function DailyReportCard() {
       onGenerate={() => navigate(dailyReportPath(range))}
     >
       <DateRangeFields {...range} onChange={setRange} />
+    </ReportCard>
+  )
+}
+
+// Every product's balance in each warehouse the user has, side by side, on one day.
+function WarehouseReportCard() {
+  const navigate = useNavigate()
+  const dateId = useId()
+  const [date, setDate] = useState(todayInputValue)
+
+  return (
+    <ReportCard
+      title="All Warehouses Balance"
+      canGenerate={Boolean(date)}
+      onGenerate={() => navigate(`/reports/warehouses?${new URLSearchParams({ date })}`)}
+    >
+      <div className="field pick-date-field">
+        <label className="field-label" htmlFor={dateId}>
+          Date
+        </label>
+        <input id={dateId} type="date" className="field-input" required value={date} onChange={(e) => setDate(e.target.value)} />
+      </div>
     </ReportCard>
   )
 }

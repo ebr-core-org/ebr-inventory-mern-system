@@ -44,9 +44,10 @@ export async function getItems(
   return data
 }
 
-// Choices and counts for the filter dropdown.
-export async function getItemFacets(): Promise<ItemFacets> {
-  const { data } = await api.get<ItemFacets>('/items/facets')
+// Choices and counts for the filter dropdown. allWarehouses: of every warehouse the user has, not
+// just the one on screen.
+export async function getItemFacets({ allWarehouses = false } = {}): Promise<ItemFacets> {
+  const { data } = await api.get<ItemFacets>('/items/facets', { params: allWarehouses ? { warehouses: 'all' } : {} })
   return data
 }
 
