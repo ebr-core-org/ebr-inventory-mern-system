@@ -101,7 +101,7 @@ export default function DailyReportPage() {
 
   return (
     <div className="workspace">
-      <section className="workspace-content report-page">
+      <section className="workspace-content report-page is-wide">
         <div className="report-toolbar no-print">
           <Link to="/reports" className="report-back">
             <Icon src={arrowLeftIcon} size={16} />
