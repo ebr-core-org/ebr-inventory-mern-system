@@ -12,8 +12,8 @@ import {
   LOCKED_REPORT_COLUMNS,
 } from '../services/summaryReport.service';
 import { record } from '../services/audit.service';
-import { parseDay, today, parseObjectId } from '../utils/parse';
-import { entryMatch } from '../utils/filters';
+import { parseDay, today, parseObjectId, allWordsFilter, searchWords } from '../utils/parse';
+import { NO_BRAND, entryMatch, itemConditions, listParam, stockCheck } from '../utils/filters';
 import { costCenterFileName, costCenterLabel, type CostCenter } from '../config/costCenters';
 import HttpError from '../utils/httpError';
 
@@ -67,12 +67,34 @@ function dailySort(query: Query) {
   return DAILY_SORTS[value];
 }
 
-// Every active item in the cost center with its ending balance at the end of `to` and the date of
+// The Daily Report's item filter: ?search=&category=&brand=&stock= (category and brand repeatable).
+// stock is checked against the report's ending balance, not the item's balance today.
+// label: the filters as text for the export ("Category: TUBES, Brand: IZUMI"), '' when none are set.
+function dailyFilter(query: Query) {
+  const { category, brand } = query;
+  const conditions = itemConditions({ category, brand });
+  const search = allWordsFilter(query.search, ['itemId', 'code', 'brand', 'typeDesign']);
+  if (search) conditions.push(search);
+  const stock = stockCheck(query.stock);
+  const categories = listParam(category);
+  const brands = listParam(brand).map((value) => (value === NO_BRAND ? 'No brand' : value));
+  const label = [
+    search && `Search: "${searchWords(query.search).join(' ')}"`,
+    stock && `Stock: ${stock.label}`,
+    categories.length && `Category: ${categories.join(', ')}`,
+    brands.length && `Brand: ${brands.join(', ')}`,
+  ]
+    .filter(Boolean)
+    .join(', ');
+  return { conditions, stock, label };
+}
+
+// Every active item in the cost center that matches `filter`, with its ending balance at the end of `to` and the date of
 // its last transaction up to then. For a range (from < to) also its beginning balance: the stock
 // on hand when `from` starts, i.e. at the end of the day before. Items with no entries show 0.
 // sort: from DAILY_SORTS. Alphabetical orders are "natural": "2" before "10", case ignored.
-async function dailyRows(costCenter: CostCenter | undefined, from: Date, to: Date, sort: Sort = DAILY_SORTS[''].sort) {
-  const items = await Item.find({ costCenter, ...ACTIVE })
+async function dailyRows(costCenter: CostCenter | undefined, from: Date, to: Date, sort: Sort, filter: ReturnType<typeof dailyFilter>) {
+  const items = await Item.find({ $and: [{ costCenter, ...ACTIVE }, ...filter.conditions] })
     .sort(sort)
     .collation({ locale: 'en', numericOrdering: true })
     .select('itemId category code brand typeDesign')
@@ -84,7 +106,7 @@ async function dailyRows(costCenter: CostCenter | undefined, from: Date, to: Dat
     isRange ? balancesBy(itemIds, { $lt: from }) : null,
   ]);
 
-  return items.map((item) => {
+  const rows = items.map((item) => {
     const end = ending.get(String(item._id));
     const row: ReportItemRow & { endingBalance: number; lastTransactionDate: Date | null; beginningBalance?: number } = {
       ...item,
@@ -95,6 +117,8 @@ async function dailyRows(costCenter: CostCenter | undefined, from: Date, to: Dat
     if (isRange) row.beginningBalance = beginning!.get(String(item._id))?.balance ?? 0;
     return row;
   });
+  const { stock } = filter;
+  return stock ? rows.filter((row) => stock.matches(row.endingBalance)) : rows;
 }
 
 // ?date=YYYY-MM-DD (one day) or ?from=&to= (a range) for the Daily Report.
@@ -111,12 +135,12 @@ function hiddenColumns(query: Query, columns: string[]) {
     .filter((key, index, keys) => columns.includes(key) && !LOCKED_REPORT_COLUMNS.includes(key) && keys.indexOf(key) === index);
 }
 
-// GET /api/reports/daily?date=YYYY-MM-DD or ?from=&to=, &sort= — the Daily Report. All rows are returned
-// (≈1,800), so the page can print the whole report; it pages them on screen.
+// GET /api/reports/daily?date=YYYY-MM-DD or ?from=&to=, &sort=, &search=&category=&brand=&stock= —
+// the Daily Report. All matching rows are returned (≈1,800 without a filter), so the page can print the whole report; it pages them on screen.
 export async function dailyReport(req: Request, res: Response) {
   const { from, to } = dailyPeriod(req.query);
   const { sort } = dailySort(req.query);
-  const rows = await dailyRows(req.costCenter, from, to, sort);
+  const rows = await dailyRows(req.costCenter, from, to, sort, dailyFilter(req.query));
 
   res.json({
     from,
@@ -129,12 +153,13 @@ export async function dailyReport(req: Request, res: Response) {
   });
 }
 
-// GET /api/reports/daily/export?date= or ?from=&to=, &sort=, &hide= — the same report as an .xlsx,
+// GET /api/reports/daily/export?date= or ?from=&to=, &sort=, &hide= and the filters — the same report as an .xlsx,
 // with the page's columns in the page's order, less the hidden ones.
 export async function exportDailyReport(req: Request, res: Response) {
   const { from, to } = dailyPeriod(req.query);
   const { sort, label } = dailySort(req.query);
-  const rows = await dailyRows(req.costCenter, from, to, sort);
+  const filter = dailyFilter(req.query);
+  const rows = await dailyRows(req.costCenter, from, to, sort, filter);
   const hidden = hiddenColumns(req.query, DAILY_REPORT_COLUMNS);
   const buffer = await buildSummaryReport(
     rows.map((row) => ({ ...row, balance: row.endingBalance })),
@@ -145,11 +170,13 @@ export async function exportDailyReport(req: Request, res: Response) {
       costCenterName: costCenterLabel(req.costCenter!),
       preparedBy: req.user!.name,
       sortLabel: label,
+      filterLabel: filter.label,
       columns: DAILY_REPORT_COLUMNS.filter((key) => !hidden.includes(key)),
     },
   );
   const period = from < to ? `${dayText(from)}_to_${dayText(to)}` : dayText(to);
   const details: Record<string, unknown> = { date: dayText(to), count: rows.length };
+  if (filter.label) details.filtered = true;
   if (req.query.sort) details.sort = String(req.query.sort);
   if (from < to) details.from = dayText(from);
   if (hidden.length) details.hide = hidden;

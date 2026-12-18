@@ -17,6 +17,22 @@ const STOCK_FILTERS: Record<string, Record<string, unknown>> = {
   negative: { balance: { $lt: 0 } },
 };
 
+// The same for a balance worked out elsewhere, e.g. the Daily Report's ending balance on a past day.
+// label: as in frontend utils/filters.ts STOCK_OPTIONS.
+const STOCK_CHECKS: Record<string, { label: string; matches: (balance: number) => boolean }> = {
+  in: { label: 'In stock', matches: (balance) => balance > 0 },
+  out: { label: 'Out of stock', matches: (balance) => balance === 0 },
+  negative: { label: 'Negative', matches: (balance) => balance < 0 },
+};
+
+// ?stock= → its check, or null when it isn't set.
+export function stockCheck(value: unknown) {
+  const stock = String(value ?? '').toLowerCase();
+  if (!stock) return null;
+  if (!Object.hasOwn(STOCK_CHECKS, stock)) throw new HttpError(400, 'Stock status must be in, out or negative');
+  return STOCK_CHECKS[stock];
+}
+
 // Midnight at the start of today, server time (the desktop app's server runs on the user's computer).
 export function startOfToday(): Date {
   const now = new Date();
@@ -33,7 +49,7 @@ const ADDED_FILTERS: Record<string, () => Record<string, unknown>> = {
 export const NO_BRAND = '__NONE__';
 
 // A query value that may be repeated (?brand=A&brand=B) → normalized, de-duplicated list.
-function listParam(value: unknown): string[] {
+export function listParam(value: unknown): string[] {
   return [...new Set(([] as unknown[]).concat(value ?? []).map(Item.normalize).filter(Boolean))];
 }
 
