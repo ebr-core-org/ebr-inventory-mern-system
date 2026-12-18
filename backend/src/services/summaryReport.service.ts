@@ -345,14 +345,13 @@ export const DAILY_REPORT_COLUMNS = [
   'itemId',
   'description',
   'brand',
-  'typeDesign',
   'category',
   'beginningBalance',
   'netChange',
   'endingBalance',
   'lastTransactionDate',
 ];
-export const TRANSACTION_REPORT_COLUMNS = ['itemId', 'description', 'brand', 'typeDesign', 'category', 'in', 'out', 'adjust', 'endingBalance'];
+export const TRANSACTION_REPORT_COLUMNS = ['itemId', 'description', 'brand', 'category', 'in', 'out', 'adjust', 'endingBalance'];
 // Columns that can't be hidden.
 export const LOCKED_REPORT_COLUMNS = ['description', 'endingBalance'];
 
@@ -450,7 +449,6 @@ export async function buildTransactionReport(
       category: { header: 'CATEGORY', key: 'category', width: 22 },
       description: { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
       brand: { header: 'BRAND NAME', key: 'brand', width: 22 },
-      typeDesign: { header: 'TYPE / DESIGN', key: 'typeDesign', width: 16 },
       in: { header: `IN (${period})`, key: 'in', width: 18 },
       out: { header: `OUT (${period})`, key: 'out', width: 18 },
       adjust: { header: 'COUNT ADJUSTMENT', key: 'adjust', width: 18 },
@@ -469,6 +467,41 @@ export async function buildTransactionReport(
   sheet.addRows(rows);
   const total = sheet.addRow({ code: 'TOTAL', in: totals.in, out: totals.out, adjust: totals.adjust });
   total.font = { bold: true };
+  return workbook.xlsx.writeBuffer();
+}
+
+// Builds the All Warehouses Balance .xlsx: one row per product with its balance at the end of `date`
+// in each of `warehouses` (blank where it isn't carried) and the total.
+export async function buildWarehouseReport(
+  rows: { code: string; category: string; brand: string; balances: Record<string, number>; total: number }[],
+  warehouses: { value: string; label: string }[],
+  date: Date,
+  { costCenterName, preparedBy, sortLabel, filterLabel }: ReportFor & { sortLabel?: string; filterLabel?: string } = {},
+) {
+  const workbook = new ExcelJS.Workbook();
+  const sheet = workbook.addWorksheet('All Warehouses Balance');
+  addReportTable(
+    sheet,
+    [
+      { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
+      { header: 'CATEGORY', key: 'category', width: 22 },
+      { header: 'BRAND NAME', key: 'brand', width: 22 },
+      ...warehouses.map(({ value, label }) => ({ header: label.toUpperCase(), key: value, width: 20 })),
+      { header: 'TOTAL', key: 'total', width: 14 },
+    ],
+    {
+      title: 'All Warehouses Balance',
+      subtitle: [`As of ${longDate(date)}`, sortLabel && `sorted by ${sortLabel}`, filterLabel && `filtered by ${filterLabel}`]
+        .filter(Boolean)
+        .join(' · '),
+      costCenterName,
+      dateLabel: 'Report date',
+      dateText: longDate(date),
+      generatedAt: new Date(),
+      preparedBy,
+    },
+  );
+  sheet.addRows(rows.map(({ balances, ...row }) => ({ ...row, ...balances })));
   return workbook.xlsx.writeBuffer();
 }
 

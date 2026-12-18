@@ -14,7 +14,7 @@ import HttpError from '../utils/httpError';
 import { today, parseDay, parseWholeNumber, parseObjectId, allWordsFilter, parsePage } from '../utils/parse';
 import { NO_BRAND, itemConditions, entryMatch, andFilter, itemSort, startOfToday } from '../utils/filters';
 import { findSimilarItems } from '../services/similarItems.service';
-import { costCenterFileName, costCenterLabel, type CostCenter } from '../config/costCenters';
+import { costCenterFileName, costCenterLabel, userCostCenters, type CostCenter } from '../config/costCenters';
 import { can } from '../config/permissions';
 
 const { DEFAULT_TYPES, DEFAULT_BRANDS, CATEGORIES, ACTIVE } = Item;
@@ -177,7 +177,8 @@ export async function listBrands(req: Request, res: Response) {
   res.json({ brands });
 }
 
-// GET /api/items/facets — choices and counts for the filter dropdown.
+// GET /api/items/facets — choices and counts for the filter dropdown. ?warehouses=all counts every
+// cost center the user may open (All Warehouses Balance), not just the one on screen.
 export async function listFacets(req: Request, res: Response) {
   const countBy = (field: string): mongoose.PipelineStage.FacetPipelineStage[] => [
     { $match: { [field]: { $nin: ['', null] } } },
@@ -186,9 +187,10 @@ export async function listFacets(req: Request, res: Response) {
     { $project: { _id: 0, value: '$_id', count: 1 } },
   ];
   const whenBalance = (condition: unknown) => ({ $sum: { $cond: [condition, 1, 0] } });
+  const costCenter = req.query.warehouses === 'all' ? { $in: userCostCenters(req.user) } : req.costCenter;
   // TODO(ts): the $facet output, typed per facet
   const [facets] = await Item.aggregate<any>([
-    { $match: { costCenter: req.costCenter, ...ACTIVE } },
+    { $match: { costCenter, ...ACTIVE } },
     {
       $facet: {
         categories: countBy('category'),

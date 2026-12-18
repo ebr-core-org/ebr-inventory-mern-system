@@ -133,7 +133,6 @@ describe('Daily Report', () => {
       'ITEM ID',
       'ITEM DESCRIPTION',
       'BRAND NAME',
-      'TYPE / DESIGN',
       'CATEGORY',
       'ENDING BALANCE ',
       'LAST TRANSACTION DATE',
@@ -149,7 +148,7 @@ describe('Daily Report', () => {
     expect(header).toEqual(['ITEM DESCRIPTION', 'ENDING BALANCE ', 'LAST TRANSACTION DATE']);
     expect(rows.find((row) => row[0] === '2.25-17')!.slice(0, 2)).toEqual(['2.25-17', 4]);
     const log = await AuditLog.findOne({ action: 'report.export' }).lean();
-    expect(log!.details).toMatchObject({ hide: ['itemId', 'brand', 'typeDesign', 'category'] });
+    expect(log!.details).toMatchObject({ hide: ['itemId', 'brand', 'category'] });
   });
 
   it('hides beginning balance and net change for a range', async () => {
@@ -158,7 +157,7 @@ describe('Daily Report', () => {
       .buffer(true)
       .parse(binary);
     const { header } = await sheetRows(res.body);
-    expect(header.slice(5)).toEqual(['BEGINNING BALANCE ON November 1, 2026', 'ENDING BALANCE ']);
+    expect(header.slice(4)).toEqual(['BEGINNING BALANCE ON November 1, 2026', 'ENDING BALANCE ']);
   });
 });
 
@@ -238,6 +237,143 @@ describe('Daily Report filters', () => {
   });
 });
 
+it('keeps TYPE / DESIGN in the Items page export, which can be imported again', async () => {
+  const res = await as(admin).get('/api/items/export').buffer(true).parse(binary);
+  expect((await sheetRows(res.body)).header).toContain('TYPE / DESIGN');
+});
+
+describe('All Warehouses Balance', () => {
+  type Row = { code: string; brand: string; category: string; balances: Record<string, number>; total: number };
+  const url = '/api/reports/warehouses?date=2026-11-20';
+  const codes = (res: { body: { rows: Row[] } }) => res.body.rows.map((row) => row.code);
+  const find = (res: { body: { rows: Row[] } }, code: string, category: string) =>
+    res.body.rows.filter((row) => row.code === code && row.category === category);
+
+  // With the items above: 2.25-17 IZUMI is also in Carlota, once as a tube and once as a tire;
+  // NS40 BOSCH is in Servitek twice; only the repair shop has the DRILL.
+  beforeEach(async () => {
+    const added = await Item.create([
+      { costCenter: 'carlota', itemId: 'ITM-00011', category: 'TUBES', code: '2.25-17', brand: 'IZUMI' },
+      { costCenter: 'carlota', itemId: 'ITM-00012', category: 'TIRES', code: '2.25-17', brand: 'IZUMI', typeDesign: 'TIRE' },
+      { costCenter: 'servitek', itemId: 'ITM-00013', category: 'BATTERIES', code: 'NS40', brand: 'BOSCH', typeDesign: 'BATTERY' },
+      { costCenter: 'repair-shop', itemId: 'ITM-00014', category: 'PARTS', code: 'DRILL', brand: 'ACME' },
+    ]);
+    await Transaction.create(
+      [6, 3, 2, 9].map((quantity, i) => ({ item: added[i]._id, date: day('2026-11-10'), type: 'IN', quantity })),
+    );
+    for (const item of added) await recalculateItem(item._id);
+  });
+
+  it('puts the same product on one row, with a balance per warehouse and the total', async () => {
+    const res = await as(admin).get(url);
+    expect(res.status).toBe(200);
+    expect(res.body.warehouses.map((w: { value: string }) => w.value)).toEqual([
+      'warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota',
+    ]);
+    expect(res.body.warehouses[1].label).toBe('Servitek (#2 - #7)');
+    const tubes = find(res, '2.25-17', 'TUBES');
+    expect(tubes).toHaveLength(1);
+    // Warehouses that don't carry it have no balance at all.
+    expect(tubes[0]).toMatchObject({ brand: 'IZUMI', total: 10 });
+    expect(tubes[0].balances).toEqual({ servitek: 4, carlota: 6 });
+    expect(find(res, '2.25-17', 'TIRES')[0].balances).toEqual({ carlota: 3 });
+  });
+
+  it('adds up duplicates in a warehouse and leaves out archived items', async () => {
+    const res = await as(admin).get(url);
+    expect(find(res, 'NS40', 'BATTERIES')).toHaveLength(1);
+    expect(find(res, 'NS40', 'BATTERIES')[0]).toMatchObject({ balances: { servitek: 2 }, total: 2 });
+    expect(codes(res)).not.toContain('OLD');
+  });
+
+  it('shows the balances at the end of the day asked for, with 0 for items carried without stock', async () => {
+    const res = await as(admin).get('/api/reports/warehouses?date=2026-11-01');
+    expect(find(res, '2.25-17', 'TUBES')[0]).toMatchObject({ balances: { servitek: 10, carlota: 0 }, total: 10 });
+    expect((await as(admin).get('/api/reports/warehouses')).body.to).toBe(day('2026-11-28').toISOString());
+    expect((await as(admin).get('/api/reports/warehouses?date=2026-02-30')).status).toBe(400);
+  });
+
+  it('does not depend on the warehouse on screen', async () => {
+    const [servitek, carlota] = [await as(admin, 'servitek').get(url), await as(admin, 'carlota').get(url)];
+    expect(servitek.body.rows).toEqual(carlota.body.rows);
+  });
+
+  it("shows other users only their own warehouses, on the page and in Excel", async () => {
+    const clerk = await createUser({ permissions: ['viewDailyReport'], costCenters: ['servitek', 'warehouse-1'] });
+    const res = await as(clerk).get(`${url}&costCenter=carlota&warehouses=all`);
+    expect(res.body.warehouses.map((w: { value: string }) => w.value)).toEqual(['warehouse-1', 'servitek']);
+    expect(find(res, '2.25-17', 'TUBES')[0]).toMatchObject({ balances: { servitek: 4 }, total: 4 });
+    expect(codes(res).sort()).toEqual(['2.25-17', 'NS40']);
+
+    const file = await as(clerk).get('/api/reports/warehouses/export?date=2026-11-20').buffer(true).parse(binary);
+    const text = await sheetText(file.body);
+    expect(text).toContain('2.25-17');
+    expect(text).not.toMatch(/DRILL|ELSEWHERE|Carlota|CARLOTA/);
+  });
+
+  it('needs the daily report permission', async () => {
+    const clerk = await createUser({ permissions: ['viewTransactionReport', 'viewItems'] });
+    expect((await as(clerk).get(url)).status).toBe(403);
+    expect((await as(clerk).get('/api/reports/warehouses/export')).status).toBe(403);
+  });
+
+  it.each([
+    ['category=PARTS', ['DRILL']],
+    ['brand=BOSCH', ['NS40']],
+    ['search=izumi%202.25', ['2.25-17', '2.25-17']],
+    ['search=ITM-00011', []], // an item ID is one warehouse's copy, not the product
+    ['stock=out', []],
+    ['stock=in&category=TUBES', ['2.25-17']],
+  ])('filters by ?%s', async (query, expected) => {
+    expect(codes(await as(admin).get(`${url}&${query}`))).toEqual(expected);
+  });
+
+  it('uses the total for stock status', async () => {
+    const carlota = await Item.findOne({ itemId: 'ITM-00011' });
+    await Transaction.create({ item: carlota!._id, date: day('2026-11-19'), type: 'OUT', quantity: 10 }); // -4, and Servitek has 4
+    await recalculateItem(carlota!._id);
+    const res = await as(admin).get(`${url}&stock=out`);
+    expect(res.body.rows).toEqual([expect.objectContaining({ code: '2.25-17', balances: { servitek: 4, carlota: -4 }, total: 0 })]);
+    expect((await as(admin).get(`${url}&stock=lots`)).status).toBe(400);
+  });
+
+  it('sorts naturally by category, description or brand', async () => {
+    await Item.create({ costCenter: 'servitek', itemId: 'ITM-00020', category: 'TUBES', code: '10.00-20', brand: 'AMS' });
+    const categories = (await as(admin).get(url)).body.rows.map((row: Row) => row.category);
+    expect(categories).toEqual([...categories].sort());
+    expect(codes(await as(admin).get(`${url}&sort=description&category=TUBES`))).toEqual(['2.25-17', '10.00-20']);
+    expect(codes(await as(admin).get(`${url}&sort=brand&category=TUBES`))).toEqual(['10.00-20', '2.25-17']);
+    expect((await as(admin).get(`${url}&sort=item-id`)).status).toBe(400);
+  });
+
+  it('exports the same rows and warehouse columns, and logs it', async () => {
+    const res = await as(admin)
+      .get('/api/reports/warehouses/export?date=2026-11-20&category=TUBES&sort=brand')
+      .buffer(true)
+      .parse(binary);
+    expect(res.headers['content-disposition']).toMatch(/EBR_All_Warehouses_Balance_2026-11-20\.xlsx/);
+    const { rows, header } = await sheetRows(res.body);
+    expect(header).toEqual([
+      'ITEM DESCRIPTION', 'CATEGORY', 'BRAND NAME',
+      'WAREHOUSE #1', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'CARLOTA', 'TOTAL',
+    ]);
+    const [row, ...rest] = rows.slice(rows.indexOf(header) + 1);
+    expect(rest).toEqual([]);
+    expect([row[0], row[3], row[4], row[7], row[8]]).toEqual(['2.25-17', undefined, 4, 6, 10]);
+    expect(await sheetText(res.body)).toContain('filtered by Category: TUBES');
+    const log = await AuditLog.findOne({ action: 'report.warehouses_export' }).lean();
+    expect(log!.details).toMatchObject({ date: '2026-11-20', count: 1, filtered: true });
+  });
+
+  it('offers filter choices from every warehouse the user has', async () => {
+    const brands = async (user: TestUser) =>
+      (await as(user, 'servitek').get('/api/items/facets?warehouses=all')).body.brands.map((b: { value: string }) => b.value);
+    expect(await brands(admin)).toContain('ACME');
+    const clerk = await createUser({ permissions: ['viewDailyReport'], costCenters: ['servitek', 'carlota'] });
+    expect(await brands(clerk)).not.toContain('ACME');
+  });
+});
+
 describe('Transaction Report', () => {
   it('totals IN, OUT and count changes for the period, leaving out reservations', async () => {
     const res = await as(admin).get('/api/reports/transactions?from=2026-11-06&to=2026-11-12');
@@ -275,7 +411,6 @@ describe('Transaction Report', () => {
       'ITEM ID',
       'ITEM DESCRIPTION',
       'BRAND NAME',
-      'TYPE / DESIGN',
       'CATEGORY',
       'IN (November 6, 2026 TO November 12, 2026)',
       'OUT (November 6, 2026 TO November 12, 2026)',

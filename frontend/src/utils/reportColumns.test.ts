@@ -12,6 +12,7 @@ describe('readHidden', () => {
   it('ignores unknown and always-shown columns', () => {
     expect(readHidden(params('hide=description,endingBalance,price,brand'), DAILY_REPORT_COLUMNS)).toEqual(['brand'])
     expect(readHidden(params('hide=in'), DAILY_REPORT_COLUMNS)).toEqual([]) // a Transaction Report column only
+    expect(readHidden(params('hide=typeDesign'), DAILY_REPORT_COLUMNS)).toEqual([]) // no longer a column; old links may have it
     expect(readHidden(params(''), DAILY_REPORT_COLUMNS)).toEqual([])
   })
 })
@@ -30,7 +31,7 @@ describe('withHidden', () => {
 
 describe('visibleColumns', () => {
   it('puts the description next to the ending balance once the columns between are hidden', () => {
-    const hidden = ['itemId', 'brand', 'typeDesign', 'category']
+    const hidden = ['itemId', 'brand', 'category']
     expect(keys(visibleColumns(DAILY_REPORT_COLUMNS, hidden))).toEqual(['description', 'endingBalance', 'lastTransactionDate'])
   })
 
