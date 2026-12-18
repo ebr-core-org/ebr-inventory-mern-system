@@ -162,6 +162,82 @@ describe('Daily Report', () => {
   });
 });
 
+describe('Daily Report filters', () => {
+  const ids = (res: { body: { rows: { itemId: string }[] } }) => res.body.rows.map((row) => row.itemId).sort();
+
+  beforeEach(async () => {
+    await Item.create({ costCenter: 'servitek', itemId: 'ITM-00005', category: 'TUBES', code: 'PLAIN TUBE' });
+  });
+
+  it.each([
+    ['category=TUBES', ['ITM-00001', 'ITM-00005']],
+    ['category=TUBES&category=BATTERIES', ['ITM-00001', 'ITM-00002', 'ITM-00005']],
+    ['brand=IZUMI', ['ITM-00001']],
+    ['brand=__NONE__', ['ITM-00005']],
+    ['category=TUBES&brand=IZUMI', ['ITM-00001']],
+    ['search=izumi%202.25', ['ITM-00001']], // every word, in any field
+    ['search=00002', ['ITM-00002']],
+    ['search=nothing-like-this', []],
+    ['search=OLD', []], // archived
+    ['search=ELSEWHERE', []], // another cost center
+  ])('?%s lists only the matching items', async (query, expected) => {
+    const res = await as(admin).get(`/api/reports/daily?date=2026-11-20&${query}`);
+    expect(res.status).toBe(200);
+    expect(ids(res)).toEqual(expected);
+  });
+
+  it("uses the report day's balance for stock status, not today's", async () => {
+    // A has 4 today, 10 on Nov 1 and none on Oct 31.
+    const on = (date: string, stock: string) => as(admin).get(`/api/reports/daily?date=${date}&stock=${stock}`);
+    expect(ids(await on('2026-11-01', 'in'))).toEqual(['ITM-00001']);
+    expect(ids(await on('2026-10-31', 'in'))).toEqual([]);
+    expect(ids(await on('2026-10-31', 'out'))).toEqual(['ITM-00001', 'ITM-00002', 'ITM-00005']);
+  });
+
+  it('counts negative balances among the filtered items only', async () => {
+    await Transaction.create({ item: b._id, date: day('2026-11-20'), type: 'OUT', quantity: 2 });
+    await recalculateItem(b._id);
+    const negative = await as(admin).get('/api/reports/daily?date=2026-11-20&stock=negative');
+    expect(ids(negative)).toEqual(['ITM-00002']);
+    expect(negative.body.negativeCount).toBe(1);
+    expect((await as(admin).get('/api/reports/daily?date=2026-11-20&brand=IZUMI')).body.negativeCount).toBe(0);
+  });
+
+  it.each(['', '/export'])('refuses an unknown stock status (daily%s)', async (path) => {
+    const res = await as(admin).get(`/api/reports/daily${path}?stock=lots`);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Stock status must be in, out or negative');
+  });
+
+  it('exports only the matching items, names the filters and logs it', async () => {
+    const res = await as(admin)
+      .get('/api/reports/daily/export?date=2026-11-20&category=TUBES&brand=__NONE__&brand=IZUMI&stock=in&search=2.25')
+      .buffer(true)
+      .parse(binary);
+    const { rows, header } = await sheetRows(res.body);
+    expect(rows.slice(rows.indexOf(header) + 1).map((row) => row[0])).toEqual(['ITM-00001']);
+    expect(await sheetText(res.body)).toContain(
+      'filtered by Search: "2.25", Stock: In stock, Category: TUBES, Brand: No brand, IZUMI',
+    );
+    const log = await AuditLog.findOne({ action: 'report.export' }).lean();
+    expect(log!.details).toMatchObject({ count: 1, filtered: true });
+  });
+
+  it('does not mention filters in an unfiltered export', async () => {
+    const res = await as(admin).get('/api/reports/daily/export?date=2026-11-20').buffer(true).parse(binary);
+    expect(await sheetText(res.body)).not.toContain('filtered by');
+    const log = await AuditLog.findOne({ action: 'report.export' }).lean();
+    expect(log!.details).not.toHaveProperty('filtered');
+  });
+
+  it('lets users with only the daily report load the filter choices', async () => {
+    const clerk = await createUser({ permissions: ['viewDailyReport'] });
+    const res = await as(clerk).get('/api/items/facets');
+    expect(res.status).toBe(200);
+    expect(res.body.categories).toContainEqual({ value: 'TUBES', count: 2 });
+  });
+});
+
 describe('Transaction Report', () => {
   it('totals IN, OUT and count changes for the period, leaving out reservations', async () => {
     const res = await as(admin).get('/api/reports/transactions?from=2026-11-06&to=2026-11-12');

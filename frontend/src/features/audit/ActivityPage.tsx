@@ -580,7 +580,7 @@ function Details({ entry }: { entry: AuditEntry }) {
     case 'item.list_export':
       return `${pluralize(d.count!, 'item')}${d.filtered ? ' · filtered' : ''}`
     case 'report.export':
-      return `${d.from ? `${formatDate(`${d.from}T00:00:00Z`)} – ` : 'As of '}${formatDate(`${d.date}T00:00:00Z`)} · ${pluralize(d.count!, 'item')}`
+      return `${d.from ? `${formatDate(`${d.from}T00:00:00Z`)} – ` : 'As of '}${formatDate(`${d.date}T00:00:00Z`)} · ${pluralize(d.count!, 'item')}${d.filtered ? ' · filtered' : ''}`
     case 'report.transactions_export': {
       const day = (value?: string) => formatDate(`${value}T00:00:00Z`)
       const period = d.from === d.to ? day(d.from) : `${day(d.from)} – ${day(d.to)}`

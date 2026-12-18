@@ -2,21 +2,35 @@ import api, { cleanParams } from './client'
 import { saveDownload } from './download'
 import type { DailyReport, Id, Period, ReconcileReport, RequestOptions, TransactionReport } from './types'
 
+// The Daily Report's item filter. stock is the balance on the report's day, not today's.
+export interface DailyReportFilters {
+  search?: string
+  stock?: string
+  category?: string[]
+  brand?: string[]
+}
+
 // Daily Report: every item's ending balance at the end of `to` ("YYYY-MM-DD"), and for a range
-// (from < to) its beginning balance when `from` starts. sort: a DAILY_REPORT_SORTS value ('' = category).
+// (from < to) its beginning balance when `from` starts. filters: only the matching items. sort: a DAILY_REPORT_SORTS value ('' = category).
 export async function getDailyReport(
-  { from, to, sort }: Period & { sort?: string },
+  { from, to, sort, filters }: Period & { sort?: string; filters?: DailyReportFilters },
   { signal }: RequestOptions = {},
 ): Promise<DailyReport> {
-  const { data } = await api.get<DailyReport>('/reports/daily', { params: cleanParams({ from, to, sort }), signal })
+  const { data } = await api.get<DailyReport>('/reports/daily', { params: cleanParams({ ...filters, from, to, sort }), signal })
   return data
 }
 
 // The Daily Report as an Excel file, saved by the browser. hide: the column keys hidden on the page
 // (utils/reportColumns.ts), left out of the file too.
-export async function exportDailyReport({ from, to, sort, hide = [] }: Period & { sort?: string; hide?: string[] }): Promise<void> {
+export async function exportDailyReport({
+  from,
+  to,
+  sort,
+  hide = [],
+  filters,
+}: Period & { sort?: string; hide?: string[]; filters?: DailyReportFilters }): Promise<void> {
   const response = await api.get<Blob>('/reports/daily/export', {
-    params: cleanParams({ from, to, sort, hide: hide.join(',') }),
+    params: cleanParams({ ...filters, from, to, sort, hide: hide.join(',') }),
     responseType: 'blob',
   })
   saveDownload(response, `EBR_Daily_Report_${from === to ? to : `${from}_to_${to}`}.xlsx`)

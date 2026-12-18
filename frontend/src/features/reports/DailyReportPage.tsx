@@ -1,27 +1,33 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Button from '../../components/ui/Button'
 import Logo from '../../components/ui/Logo'
 import PickDateRangeDialog from '../../components/ui/PickDateRangeDialog'
 import SortSelect from '../../components/filters/SortSelect'
+import ActiveFilters from '../../components/filters/ActiveFilters'
+import FilterDropdown from '../../components/filters/FilterDropdown'
 import ColumnsMenu from '../../components/filters/ColumnsMenu'
 import { DAILY_REPORT_COLUMNS, applicableColumns, readHidden, visibleColumns, withHidden } from '../../utils/reportColumns'
 import { getErrorMessage } from '../../api/auth'
 import { exportDailyReport, getDailyReport } from '../../api/reports'
-import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
+import { formatDate, formatNumber, pluralize, todayInputValue } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import { DAILY_REPORT_SORTS, readSort } from '../../utils/sorts'
+import { EMPTY_FILTERS, filterChips, readFilters, type Filters } from '../../utils/filters'
+import { applyParamChanges } from '../../utils/params'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
 import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
+import searchIcon from '../../assets/icons/search.svg'
 import Icon from '../../components/ui/Icon'
 import type { DailyReport, DailyReportRow } from '../../api/types'
 import '../transactions/TransactionsPage.css'
 import './DailyReportPage.css'
 
 const PAGE_SIZE = 25
+const SEARCH_DELAY_MS = 300
 
 const longDate = new Intl.DateTimeFormat('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' })
 const dateTime = new Intl.DateTimeFormat('en-US', {
@@ -38,6 +44,8 @@ const toDate = (day: string) => new Date(`${day}T00:00:00Z`)
 // beginning balance when `from` starts and the net change. Pages on screen; Print prints every item.
 // ?sort= orders the rows (category by default, item ID, description or brand) on screen, in print and in Excel.
 // ?hide= hides columns (utils/reportColumns.ts) on screen, in print and in Excel.
+// ?search=, ?stock=, ?category= and ?brand= limit the items on screen, in print and in Excel. Here
+// ?from= and ?to= are the report's period, not the filters of the same name (utils/filters.ts).
 // The last finished request (see requestKey).
 interface ReportResponse {
   key: string | null
@@ -55,8 +63,24 @@ export default function DailyReportPage() {
   const sort = readSort(searchParams, DAILY_REPORT_SORTS)
   const hidden = readHidden(searchParams, DAILY_REPORT_COLUMNS)
   const columns = visibleColumns(DAILY_REPORT_COLUMNS, hidden, { isRange })
-  // A new period or sort starts on page 1.
-  const period = `${from}|${to}|${sort}`
+  // Only the filters' part of the URL, so hiding a column doesn't fetch the report again.
+  const filterKey = applyParamChanges('', {
+    search: searchParams.get('search')?.trim(),
+    stock: searchParams.get('stock'),
+    category: searchParams.getAll('category'),
+    brand: searchParams.getAll('brand'),
+  }).toString()
+  const { search, filters } = useMemo(() => {
+    const params = new URLSearchParams(filterKey)
+    return { search: params.get('search') ?? '', filters: readFilters(params) }
+  }, [filterKey])
+  const itemFilters = useMemo(
+    () => ({ search, stock: filters.stock, category: filters.category, brand: filters.brand }),
+    [search, filters],
+  )
+  const [searchText, setSearchText] = useState(search)
+  // A new period, sort or filter starts on page 1.
+  const period = `${from}|${to}|${sort}|${filterKey}`
   const [page, setPage] = useState({ period, number: 1 })
   // The last finished request; it's loading while that isn't the current request.
   const [response, setResponse] = useState<ReportResponse>({ key: null, data: null, error: '' })
@@ -68,20 +92,35 @@ export default function DailyReportPage() {
   const requestKey = `${period}|${reloadKey}`
   useEffect(() => {
     const controller = new AbortController()
-    getDailyReport({ from, to, sort }, { signal: controller.signal })
+    getDailyReport({ from, to, sort, filters: itemFilters }, { signal: controller.signal })
       .then((data) => setResponse({ key: requestKey, data, error: '' }))
       .catch((err) => {
         if (controller.signal.aborted) return
         setResponse({ key: requestKey, data: null, error: getErrorMessage(err, 'Could not generate the report.') })
       })
     return () => controller.abort()
-  }, [from, to, sort, requestKey])
+  }, [from, to, sort, itemFilters, requestKey])
+
+  const updateParams = useCallback(
+    (changes: Record<string, string | string[] | null>) =>
+      setSearchParams((prev) => applyParamChanges(prev, changes), { replace: true }),
+    [setSearchParams],
+  )
+
+  // Push the search box into the URL after the user stops typing.
+  useEffect(() => {
+    if (searchText.trim() === search) return
+    const timer = setTimeout(() => updateParams({ search: searchText.trim() }), SEARCH_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [searchText, search, updateParams])
+
+  const applyFilters = ({ stock, category, brand }: Filters) => updateParams({ stock, category, brand })
 
   async function handleExport() {
     setIsExporting(true)
     setExportError('')
     try {
-      await exportDailyReport({ from, to, sort, hide: hidden })
+      await exportDailyReport({ from, to, sort, hide: hidden, filters: itemFilters })
     } catch (err) {
       setExportError(getErrorMessage(err, 'Could not export the report.'))
     } finally {
@@ -92,6 +131,9 @@ export default function DailyReportPage() {
   const { data } = response
   const isLoading = response.key !== requestKey
   const rows = data?.rows ?? []
+  const chips = filterChips(filters)
+  const filterText = [search && `Search: "${search}"`, ...chips.map((chip) => chip.label)].filter(Boolean).join(', ')
+  const canOutput = !isLoading && rows.length > 0
   const pageNumber = page.period === period ? page.number : 1
   const totalPages = Math.max(1, Math.ceil(rows.length / PAGE_SIZE))
   const first = rows.length ? (pageNumber - 1) * PAGE_SIZE : 0
@@ -127,15 +169,44 @@ export default function DailyReportPage() {
               <Icon src={calendarIcon} />
               Change dates
             </Button>
-            <Button variant="secondary" onClick={handleExport} disabled={!data || isLoading} isLoading={isExporting}>
+            <Button variant="secondary" onClick={handleExport} disabled={!canOutput} isLoading={isExporting}>
               {!isExporting && <Icon src={downloadIcon} />}
               Export Excel
             </Button>
-            <Button onClick={() => window.print()} disabled={!data || isLoading}>
+            <Button onClick={() => window.print()} disabled={!canOutput}>
               <Icon src={printIcon} tone="current" />
               Print
             </Button>
           </div>
+        </div>
+
+        <div className="report-filters no-print">
+          <div className="toolbar-search">
+            <label className="search-input">
+              <Icon src={searchIcon} tone="faint" />
+              <input
+                type="search"
+                placeholder="Search by item ID, description, brand or type"
+                aria-label="Search items"
+                value={searchText}
+                onChange={(event) => setSearchText(event.target.value)}
+              />
+            </label>
+            <FilterDropdown filters={filters} onApply={applyFilters} align="start" withStockCounts={false} />
+          </div>
+          <ActiveFilters
+            chips={chips}
+            onChange={applyFilters}
+            onClearAll={() => applyFilters(EMPTY_FILTERS)}
+            summary={
+              data &&
+              !isLoading && (
+                <>
+                  <strong>{pluralize(rows.length, 'item')}</strong> match
+                </>
+              )
+            }
+          />
         </div>
 
         {response.error && !isLoading && (
@@ -176,6 +247,12 @@ export default function DailyReportPage() {
               <dt>Prepared by</dt>
               <dd>{data?.preparedBy ?? '—'}</dd>
             </div>
+            {filterText && (
+              <div>
+                <dt>Filtered by</dt>
+                <dd>{filterText}</dd>
+              </div>
+            )}
           </dl>
 
           <div className="report-table-wrap">
@@ -201,7 +278,7 @@ export default function DailyReportPage() {
               </tbody>
             </table>
             {!data && isLoading && <p className="report-empty">Generating the report…</p>}
-            {data && rows.length === 0 && <p className="report-empty">No items yet.</p>}
+            {data && rows.length === 0 && <p className="report-empty">{filterText ? 'No items match these filters.' : 'No items yet.'}</p>}
           </div>
 
           {data && rows.length > 0 && (
@@ -253,10 +330,15 @@ export default function DailyReportPage() {
           onCancel={() => setIsPickingDates(false)}
           onConfirm={(next) => {
             setIsPickingDates(false)
-            const params: Record<string, string> = next.from === next.to ? { date: next.to } : { ...next }
-            if (sort) params.sort = sort
-            if (hidden.length) params.hide = hidden.join(',')
-            setSearchParams(params)
+            // Only the dates change: the sort, hidden columns and filters stay.
+            const isDay = next.from === next.to
+            setSearchParams(
+              applyParamChanges(searchParams, {
+                date: isDay ? next.to : null,
+                from: isDay ? null : next.from,
+                to: isDay ? null : next.to,
+              }),
+            )
           }}
         />
       )}

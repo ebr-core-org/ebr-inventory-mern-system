@@ -60,6 +60,19 @@
   color: var(--color-text);
 }
 
+/* The Daily Report's search box and Filter button, with the active filters under them. */
+.report-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  width: 100%;
+}
+
+.report-filters .search-input {
+  min-width: 0;
+  max-width: 480px;
+}
+
 .report-card {
   display: grid;
   gap: var(--space-6);
