@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { DAILY_REPORT_COLUMNS, TRANSACTION_REPORT_COLUMNS, readHidden, visibleColumns, withHidden } from './reportColumns'
+import {
+  DAILY_REPORT_COLUMNS,
+  TRANSACTION_REPORT_COLUMNS,
+  readHidden,
+  readHiddenWarehouses,
+  visibleColumns,
+  warehouseReportColumns,
+  withHidden,
+} from './reportColumns'
 
 const params = (query: string) => new URLSearchParams(query)
 const keys = (columns: { key: string }[]) => columns.map((column) => column.key)
@@ -43,5 +51,24 @@ describe('visibleColumns', () => {
   it('shows Count adjustment only when there is one', () => {
     expect(keys(visibleColumns(TRANSACTION_REPORT_COLUMNS, []))).not.toContain('adjust')
     expect(keys(visibleColumns(TRANSACTION_REPORT_COLUMNS, [], { hasAdjust: true }))).toContain('adjust')
+  })
+})
+
+describe('All Warehouses Balance columns', () => {
+  const columns = warehouseReportColumns([
+    { value: 'servitek', label: 'Servitek' },
+    { value: 'carlota', label: 'Carlota' },
+  ])
+
+  it('are the item, a column per warehouse and the total', () => {
+    expect(keys(columns)).toEqual(['description', 'category', 'brand', 'servitek', 'carlota', 'total'])
+  })
+
+  it('can all be hidden except the description', () => {
+    expect(readHiddenWarehouses(params('hide=description,brand,carlota,total,bogus'), columns)).toEqual(['brand', 'carlota', 'total'])
+  })
+
+  it('always keep a warehouse: hiding every one hides none', () => {
+    expect(readHiddenWarehouses(params('hide=servitek,carlota,brand'), columns)).toEqual(['brand'])
   })
 })

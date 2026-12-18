@@ -4,18 +4,20 @@ import Button from '../../components/ui/Button'
 import Icon from '../../components/ui/Icon'
 import Logo from '../../components/ui/Logo'
 import PickDateDialog from '../../components/ui/PickDateDialog'
+import ColumnsMenu from '../../components/filters/ColumnsMenu'
 import SortSelect from '../../components/filters/SortSelect'
 import { getErrorMessage } from '../../api/auth'
 import { exportWarehouseReport, getWarehouseReport } from '../../api/reports'
-import { COST_CENTERS } from '../../utils/costCenters'
+import { COST_CENTERS, isCostCenter } from '../../utils/costCenters'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
 import { applyParamChanges } from '../../utils/params'
+import { readHiddenWarehouses, visibleColumns, warehouseReportColumns, withHidden } from '../../utils/reportColumns'
 import { WAREHOUSE_REPORT_SORTS, readSort } from '../../utils/sorts'
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
 import calendarIcon from '../../assets/icons/calendar.svg'
 import downloadIcon from '../../assets/icons/download.svg'
 import printIcon from '../../assets/icons/print.svg'
-import type { WarehouseReport } from '../../api/types'
+import type { WarehouseReport, WarehouseReportRow } from '../../api/types'
 import ReportFilterBar from './ReportFilterBar'
 import { useReportFilters } from './useReportFilters'
 import '../transactions/TransactionsPage.css'
@@ -43,15 +45,18 @@ interface ReportResponse {
 // All Warehouses Balance: every product's balance at the end of ?date= in each warehouse the user may
 // open, and the total, from /reports/warehouses. The server decides the warehouse columns; the
 // warehouse picked in the sidebar doesn't matter. Pages on screen; Print prints every item.
-// ?sort= and the filters (useReportFilters) apply on screen, in print and in Excel.
+// ?sort=, the filters (useReportFilters) and ?hide= (utils/reportColumns.ts) apply on screen, in print and
+// in Excel. Hidden warehouses don't count in the total, so hiding one loads the report again.
 export default function WarehouseReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const date = searchParams.get('date') || todayInputValue()
   const sort = readSort(searchParams, WAREHOUSE_REPORT_SORTS)
   const filterState = useReportFilters()
   const { filterKey, itemFilters, filterText } = filterState
-  // A new date, sort or filter starts on page 1.
-  const view = `${date}|${sort}|${filterKey}`
+  // Every warehouse's column, as the report hasn't said yet which ones the user has.
+  const hiddenWarehouses = readHiddenWarehouses(searchParams, warehouseReportColumns(COST_CENTERS)).filter(isCostCenter).join()
+  // A new date, sort, filter or set of warehouses starts on page 1.
+  const view = `${date}|${sort}|${filterKey}|${hiddenWarehouses}`
   const [page, setPage] = useState({ view, number: 1 })
   // The last finished request; it's loading while that isn't the current request.
   const [response, setResponse] = useState<ReportResponse>({ key: null, data: null, error: '' })
@@ -63,20 +68,27 @@ export default function WarehouseReportPage() {
   const requestKey = `${view}|${reloadKey}`
   useEffect(() => {
     const controller = new AbortController()
-    getWarehouseReport({ date, sort, filters: itemFilters }, { signal: controller.signal })
+    const hide = hiddenWarehouses.split(',').filter(Boolean)
+    getWarehouseReport({ date, sort, hide, filters: itemFilters }, { signal: controller.signal })
       .then((data) => setResponse({ key: requestKey, data, error: '' }))
       .catch((err) => {
         if (controller.signal.aborted) return
         setResponse({ key: requestKey, data: null, error: getErrorMessage(err, 'Could not generate the report.') })
       })
     return () => controller.abort()
-  }, [date, sort, itemFilters, requestKey])
+  }, [date, sort, hiddenWarehouses, itemFilters, requestKey])
+
+  const { data } = response
+  const allColumns = warehouseReportColumns(data?.warehouses ?? [])
+  const hidden = readHiddenWarehouses(searchParams, data ? allColumns : warehouseReportColumns(COST_CENTERS))
+  const columns = visibleColumns(allColumns, hidden)
+  const warehouses = columns.filter((column) => column.isWarehouse)
 
   async function handleExport() {
     setIsExporting(true)
     setExportError('')
     try {
-      await exportWarehouseReport({ date, sort, filters: itemFilters })
+      await exportWarehouseReport({ date, sort, hide: hidden, filters: itemFilters })
     } catch (err) {
       setExportError(getErrorMessage(err, 'Could not export the report.'))
     } finally {
@@ -84,10 +96,8 @@ export default function WarehouseReportPage() {
     }
   }
 
-  const { data } = response
   const isLoading = response.key !== requestKey
   const rows = data?.rows ?? []
-  const warehouses = data?.warehouses ?? []
   const warehouseText =
     warehouses.length === COST_CENTERS.length ? 'All warehouses' : warehouses.map((warehouse) => warehouse.label).join(', ')
   const canOutput = !isLoading && rows.length > 0
@@ -110,6 +120,13 @@ export default function WarehouseReportPage() {
               options={WAREHOUSE_REPORT_SORTS}
               value={sort}
               onChange={(next) => setSearchParams(applyParamChanges(searchParams, { sort: next }))}
+            />
+            <ColumnsMenu
+              columns={allColumns}
+              hidden={hidden}
+              lockedKeys={warehouses.length === 1 ? [warehouses[0].key] : []}
+              note="Item description and at least one warehouse are always shown. Total adds up only the warehouses shown. Excel exports the same columns."
+              onChange={(next) => setSearchParams(withHidden(searchParams, next), { replace: true })}
             />
             <Button variant="secondary" onClick={() => setIsPickingDate(true)}>
               <Icon src={calendarIcon} />
@@ -183,15 +200,11 @@ export default function WarehouseReportPage() {
             <table className="report-table">
               <thead>
                 <tr>
-                  <th>Item description</th>
-                  <th>Category</th>
-                  <th>Brand name</th>
-                  {warehouses.map((warehouse) => (
-                    <th key={warehouse.value} className="is-number">
-                      {warehouse.label}
+                  {columns.map((column) => (
+                    <th key={column.key} className={column.isNumber ? 'is-number' : undefined}>
+                      {column.label}
                     </th>
                   ))}
-                  <th className="is-number">Total</th>
                 </tr>
               </thead>
               <tbody>
@@ -201,13 +214,9 @@ export default function WarehouseReportPage() {
                     key={JSON.stringify([row.code, row.brand, row.category])}
                     className={index >= first && index < last ? '' : 'screen-hidden'}
                   >
-                    <td className="report-code">{row.code}</td>
-                    <td>{row.category || '—'}</td>
-                    <td>{row.brand || '—'}</td>
-                    {warehouses.map(({ value }) => (
-                      <BalanceCell key={value} balance={row.balances[value]} />
+                    {columns.map((column) => (
+                      <WarehouseCell key={column.key} column={column.key} row={row} />
                     ))}
-                    <BalanceCell balance={row.total} isTotal />
                   </tr>
                 ))}
               </tbody>
@@ -262,6 +271,22 @@ export default function WarehouseReportPage() {
       )}
     </div>
   )
+}
+
+// One cell, by column key (utils/reportColumns.ts warehouseReportColumns).
+function WarehouseCell({ column, row }: { column: string; row: WarehouseReportRow }) {
+  switch (column) {
+    case 'description':
+      return <td className="report-code">{row.code}</td>
+    case 'category':
+      return <td>{row.category || '—'}</td>
+    case 'brand':
+      return <td>{row.brand || '—'}</td>
+    case 'total':
+      return <BalanceCell balance={row.total} isTotal />
+    default:
+      return <BalanceCell balance={isCostCenter(column) ? row.balances[column] : undefined} />
+  }
 }
 
 // undefined: the warehouse doesn't carry the item.

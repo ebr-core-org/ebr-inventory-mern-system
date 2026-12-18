@@ -255,37 +255,59 @@ async function warehouseRows(
 }
 
 // What both All Warehouses Balance endpoints read. The warehouses are always the signed-in user's own
-// (admins: every one), never taken from the request.
+// (admins: every one); ?hide= can only take some of them away.
+// allowed: every warehouse the user may open. warehouses: the ones not hidden, which the rows, totals
+// and stock status are about. columns / hidden: the column keys shown and hidden.
 async function warehouseBalances(req: Request) {
   const date = req.query.date ? parseDay(req.query.date, 'Report date') : today();
   const sort = warehouseSort(req.query);
   // No item ID search: an ID is one warehouse's copy, so the product's other balances would go missing.
   const filter = reportFilter(req.query, ['code', 'brand']);
-  const allowed = userCostCenters(req.user);
-  const warehouses = COST_CENTERS.filter(({ value }) => allowed.includes(value));
-  return { date, sort, filter, warehouses, rows: await warehouseRows(allowed, date, sort, filter) };
+  const own = userCostCenters(req.user);
+  const allowed = COST_CENTERS.filter(({ value }) => own.includes(value));
+  const isWarehouse = (key: string) => allowed.some(({ value }) => value === key);
+
+  const allColumns = ['description', 'category', 'brand', ...allowed.map(({ value }) => value), 'total'];
+  let hidden = hiddenColumns(req.query, allColumns);
+  // At least one warehouse is always shown: hiding every one hides none (as readHiddenWarehouses in
+  // frontend utils/reportColumns.ts).
+  if (allowed.every(({ value }) => hidden.includes(value))) hidden = hidden.filter((key) => !isWarehouse(key));
+  const warehouses = allowed.filter(({ value }) => !hidden.includes(value));
+  return {
+    date,
+    sort,
+    filter,
+    allowed,
+    warehouses,
+    hidden: allColumns.filter((key) => hidden.includes(key)),
+    columns: allColumns.filter((key) => !hidden.includes(key)),
+    rows: await warehouseRows(warehouses.map(({ value }) => value), date, sort, filter),
+  };
 }
 
-// GET /api/reports/warehouses?date=YYYY-MM-DD&sort=&search=&category=&brand=&stock= — All Warehouses
-// Balance. stock is checked against the total.
+// GET /api/reports/warehouses?date=YYYY-MM-DD&sort=&search=&category=&brand=&stock=&hide= — All
+// Warehouses Balance. stock is checked against the total. hide: column keys; a hidden warehouse is left
+// out of the balances and total, but `warehouses` still lists it for the Columns menu.
 export async function warehouseReport(req: Request, res: Response) {
-  const { date, warehouses, rows } = await warehouseBalances(req);
-  res.json({ from: date, to: date, generatedAt: new Date(), preparedBy: req.user!.name, warehouses, rows });
+  const { date, allowed, rows } = await warehouseBalances(req);
+  res.json({ from: date, to: date, generatedAt: new Date(), preparedBy: req.user!.name, warehouses: allowed, rows });
 }
 
 // GET /api/reports/warehouses/export — the same report as an .xlsx.
 export async function exportWarehouseReport(req: Request, res: Response) {
-  const { date, sort, filter, warehouses, rows } = await warehouseBalances(req);
+  const { date, sort, filter, warehouses, hidden, columns, rows } = await warehouseBalances(req);
   const buffer = await buildWarehouseReport(rows, warehouses, date, {
     costCenterName:
       warehouses.length === COST_CENTERS.length ? 'All warehouses' : warehouses.map(({ label }) => label).join(', '),
     preparedBy: req.user!.name,
     sortLabel: sort.label,
     filterLabel: filter.label,
+    columns,
   });
   const details: Record<string, unknown> = { date: dayText(date), count: rows.length };
   if (filter.label) details.filtered = true;
   if (req.query.sort) details.sort = String(req.query.sort);
+  if (hidden.length) details.hide = hidden;
   await record(req, { action: 'report.warehouses_export', details });
   res
     .attachment(`EBR_All_Warehouses_Balance_${dayText(date)}.xlsx`)

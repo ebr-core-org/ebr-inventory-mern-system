@@ -471,24 +471,31 @@ export async function buildTransactionReport(
 }
 
 // Builds the All Warehouses Balance .xlsx: one row per product with its balance at the end of `date`
-// in each of `warehouses` (blank where it isn't carried) and the total.
+// in each of `warehouses` (blank where it isn't carried) and the total. columns: the keys of the columns
+// to include, in order (warehouses by their value); every column when left out.
 export async function buildWarehouseReport(
   rows: { code: string; category: string; brand: string; balances: Record<string, number>; total: number }[],
   warehouses: { value: string; label: string }[],
   date: Date,
-  { costCenterName, preparedBy, sortLabel, filterLabel }: ReportFor & { sortLabel?: string; filterLabel?: string } = {},
+  {
+    costCenterName,
+    preparedBy,
+    sortLabel,
+    filterLabel,
+    columns = ['description', 'category', 'brand', ...warehouses.map(({ value }) => value), 'total'],
+  }: ReportFor & { sortLabel?: string; filterLabel?: string; columns?: string[] } = {},
 ) {
   const workbook = new ExcelJS.Workbook();
   const sheet = workbook.addWorksheet('All Warehouses Balance');
   addReportTable(
     sheet,
-    [
-      { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
-      { header: 'CATEGORY', key: 'category', width: 22 },
-      { header: 'BRAND NAME', key: 'brand', width: 22 },
-      ...warehouses.map(({ value, label }) => ({ header: label.toUpperCase(), key: value, width: 20 })),
-      { header: 'TOTAL', key: 'total', width: 14 },
-    ],
+    pickColumns(columns, {
+      description: { header: 'ITEM DESCRIPTION', key: 'code', width: 48 },
+      category: { header: 'CATEGORY', key: 'category', width: 22 },
+      brand: { header: 'BRAND NAME', key: 'brand', width: 22 },
+      ...Object.fromEntries(warehouses.map(({ value, label }) => [value, { header: label.toUpperCase(), key: value, width: 20 }])),
+      total: { header: 'TOTAL', key: 'total', width: 14 },
+    }),
     {
       title: 'All Warehouses Balance',
       subtitle: [`As of ${longDate(date)}`, sortLabel && `sorted by ${sortLabel}`, filterLabel && `filtered by ${filterLabel}`]

@@ -74,6 +74,45 @@ describe('WarehouseReportPage', () => {
     }
   })
 
+  const headers = () => screen.getAllByRole('columnheader').map((th) => th.textContent)
+  const openMenu = () => userEvent.click(screen.getByRole('button', { name: /^Columns/ }))
+  const box = (name: string) => screen.getByRole('checkbox', { name })
+
+  it('hides a warehouse on the page, in the request and in the Excel export', async () => {
+    open('date=2026-11-20')
+    await screen.findByText('2.25-17')
+    await openMenu()
+    await userEvent.click(box('Carlota'))
+    expect(screen.getByTestId('url')).toHaveTextContent('hide=carlota')
+    expect(headers()).toEqual(['Item description', 'Category', 'Brand name', 'Servitek', 'Repair shop', 'Total'])
+    expect(screen.getByText(/Servitek, Repair shop$/)).toBeInTheDocument()
+    await waitFor(() => expect(requests.at(-1)!.get('hide')).toBe('carlota'))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Export Excel' })).toBeEnabled())
+    await userEvent.click(screen.getByRole('button', { name: 'Export Excel' }))
+    await waitFor(() => expect(exports[0]?.get('hide')).toBe('carlota'))
+  })
+
+  it('hides Brand name without loading the report again, but leaves it out of the export', async () => {
+    open('date=2026-11-20')
+    await screen.findByText('2.25-17')
+    await openMenu()
+    await userEvent.click(box('Brand name'))
+    expect(headers()).not.toContain('Brand name')
+    await userEvent.click(screen.getByRole('button', { name: 'Export Excel' }))
+    await waitFor(() => expect(exports[0]?.get('hide')).toBe('brand'))
+    expect(requests).toHaveLength(1)
+  })
+
+  it('keeps the last warehouse', async () => {
+    open('date=2026-11-20&hide=servitek,carlota')
+    await screen.findByText('2.25-17')
+    await openMenu()
+    expect(box('Repair shop')).toBeDisabled()
+    expect(box('Servitek')).toBeEnabled()
+    await userEvent.click(box('Servitek'))
+    expect(box('Repair shop')).toBeEnabled()
+  })
+
   it('loads filter choices from all warehouses, and keeps the filters when the date changes', async () => {
     open('date=2026-11-20&category=TUBES')
     await screen.findByText('2.25-17')

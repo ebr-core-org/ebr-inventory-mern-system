@@ -39,24 +39,29 @@ export async function exportDailyReport({
 
 // All Warehouses Balance: each product's balance at the end of `date` ("YYYY-MM-DD") in every
 // warehouse the user may open. sort: a WAREHOUSE_REPORT_SORTS value.
+// hide: hidden column keys; hidden warehouses don't count in the totals.
 interface WarehouseReportQuery {
   date: string
   sort?: string
+  hide?: string[]
   filters?: ReportFilters
 }
 
 export async function getWarehouseReport(
-  { date, sort, filters }: WarehouseReportQuery,
+  { date, sort, hide = [], filters }: WarehouseReportQuery,
   { signal }: RequestOptions = {},
 ): Promise<WarehouseReport> {
-  const { data } = await api.get<WarehouseReport>('/reports/warehouses', { params: cleanParams({ ...filters, date, sort }), signal })
+  const { data } = await api.get<WarehouseReport>('/reports/warehouses', {
+    params: cleanParams({ ...filters, date, sort, hide: hide.join(',') }),
+    signal,
+  })
   return data
 }
 
 // The same report as an Excel file, saved by the browser.
-export async function exportWarehouseReport({ date, sort, filters }: WarehouseReportQuery): Promise<void> {
+export async function exportWarehouseReport({ date, sort, hide = [], filters }: WarehouseReportQuery): Promise<void> {
   const response = await api.get<Blob>('/reports/warehouses/export', {
-    params: cleanParams({ ...filters, date, sort }),
+    params: cleanParams({ ...filters, date, sort, hide: hide.join(',') }),
     responseType: 'blob',
   })
   saveDownload(response, `EBR_All_Warehouses_Balance_${date}.xlsx`)

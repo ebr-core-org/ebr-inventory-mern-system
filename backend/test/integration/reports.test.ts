@@ -365,6 +365,55 @@ describe('All Warehouses Balance', () => {
     expect(log!.details).toMatchObject({ date: '2026-11-20', count: 1, filtered: true });
   });
 
+  it('leaves hidden warehouses out of the balances, the total and the items', async () => {
+    const res = await as(admin).get(`${url}&hide=carlota,repair-shop`);
+    expect(find(res, '2.25-17', 'TUBES')[0]).toMatchObject({ balances: { servitek: 4 }, total: 4 });
+    expect(codes(res).sort()).toEqual(['2.25-17', 'NS40']); // the others are only in Carlota or the repair shop
+    expect(res.body.warehouses).toHaveLength(5); // the Columns menu still lists them
+    // With both of its warehouses hidden, the tube isn't listed at all.
+    expect(codes(await as(admin).get(`${url}&hide=carlota,servitek&category=TUBES`))).toEqual([]);
+  });
+
+  it('uses the total of the visible warehouses for stock status', async () => {
+    const a1 = await Item.findOne({ itemId: 'ITM-00001' });
+    await Transaction.create({ item: a1!._id, date: day('2026-11-19'), type: 'OUT', quantity: 4 }); // Servitek: 0
+    await recalculateItem(a1!._id);
+    expect(codes(await as(admin).get(`${url}&stock=out`))).toEqual([]);
+    expect(codes(await as(admin).get(`${url}&stock=out&hide=carlota`))).toEqual(['2.25-17']);
+  });
+
+  it('ignores hiding every warehouse, the description and unknown columns', async () => {
+    const all = (await as(admin).get(url)).body.rows;
+    const everyOne = 'warehouse-1,servitek,repair-shop,accessory-shop,carlota';
+    for (const hide of [everyOne, 'description', 'bogus,code', 'brand,total']) {
+      expect((await as(admin).get(`${url}&hide=${hide}`)).body.rows, hide).toEqual(all);
+    }
+  });
+
+  it("can't be used to see another warehouse", async () => {
+    const clerk = await createUser({ permissions: ['viewDailyReport'], costCenters: ['servitek', 'warehouse-1'] });
+    // Hiding both of their own shows both, never the others.
+    const res = await as(clerk).get(`${url}&hide=servitek,warehouse-1,carlota`);
+    expect(res.body.warehouses.map((w: { value: string }) => w.value)).toEqual(['warehouse-1', 'servitek']);
+    expect(find(res, '2.25-17', 'TUBES')[0].balances).toEqual({ servitek: 4 });
+    expect(codes(res)).not.toContain('DRILL');
+  });
+
+  it('leaves the hidden columns out of the Excel file too', async () => {
+    const res = await as(admin)
+      .get('/api/reports/warehouses/export?date=2026-11-20&category=TUBES&hide=warehouse-1,carlota,brand,description')
+      .buffer(true)
+      .parse(binary);
+    const { rows, header } = await sheetRows(res.body);
+    expect(header).toEqual(['ITEM DESCRIPTION', 'CATEGORY', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'TOTAL']);
+    expect(rows.at(-1)).toEqual(['2.25-17', 'TUBES', 4, undefined, undefined, 4]);
+    const text = await sheetText(res.body);
+    expect(text).toContain('Servitek (#2 - #7), Repair shop, Accessory shop');
+    expect(text).not.toContain('All warehouses');
+    const log = await AuditLog.findOne({ action: 'report.warehouses_export' }).lean();
+    expect(log!.details).toMatchObject({ hide: ['brand', 'warehouse-1', 'carlota'] });
+  });
+
   it('offers filter choices from every warehouse the user has', async () => {
     const brands = async (user: TestUser) =>
       (await as(user, 'servitek').get('/api/items/facets?warehouses=all')).body.brands.map((b: { value: string }) => b.value);

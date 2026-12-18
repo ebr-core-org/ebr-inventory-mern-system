@@ -488,13 +488,13 @@ export interface WarehouseReportRow {
   code: string
   category: string
   brand: string
-  // Only the warehouses that carry the product (0 means no stock).
+  // Only the warehouses that carry the product (0 means no stock) and aren't hidden.
   balances: Partial<Record<CostCenter, number>>
   total: number
 }
 
 export interface WarehouseReport extends ReportMeta {
-  // The balance columns: the warehouses the user may open.
+  // Every warehouse the user may open, hidden ones too (for the Columns menu).
   warehouses: { value: CostCenter; label: string }[]
   rows: WarehouseReportRow[]
 }
