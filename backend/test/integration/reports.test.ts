@@ -242,6 +242,33 @@ it('keeps TYPE / DESIGN in the Items page export, which can be imported again', 
   expect((await sheetRows(res.body)).header).toContain('TYPE / DESIGN');
 });
 
+describe('importing an exported file on the Items page', () => {
+  const importExport = async (url: string) => {
+    await Item.updateOne({ _id: a._id }, { typeDesign: 'TUBE' });
+    const file = (await as(admin).get(url).buffer(true).parse(binary)).body;
+    return as(admin).post('/api/items/import', file).set('Content-Type', 'application/octet-stream');
+  };
+
+  // Without TYPE / DESIGN, item A would look like a new item and be added a second time.
+  it.each([
+    '/api/reports/daily/export?date=2026-11-20',
+    '/api/reports/daily/export?date=2026-11-20&hide=itemId',
+    '/api/reports/transactions/export?from=2026-11-01&to=2026-11-20&hide=itemId',
+  ])('refuses %s, adding nothing', async (url) => {
+    const before = await Item.countDocuments();
+    const res = await importExport(url);
+    expect(res.status).toBe(400);
+    expect(res.body.message).toContain('Items page');
+    expect(await Item.countDocuments()).toBe(before);
+  });
+
+  it('accepts the Items page export, skipping the items that exist', async () => {
+    const before = await Item.countDocuments();
+    expect((await importExport('/api/items/export')).status).toBeLessThan(300);
+    expect(await Item.countDocuments()).toBe(before);
+  });
+});
+
 describe('All Warehouses Balance', () => {
   type Row = { code: string; brand: string; category: string; balances: Record<string, number>; total: number };
   const url = '/api/reports/warehouses?date=2026-11-20';

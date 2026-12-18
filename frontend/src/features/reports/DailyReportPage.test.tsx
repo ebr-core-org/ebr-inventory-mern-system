@@ -5,6 +5,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../../test/server'
 import { CostCenterContext, type CostCenterValue } from '../costCenter/CostCenterContext'
+import { todayInputValue } from '../../utils/format'
 import DailyReportPage from './DailyReportPage'
 
 vi.mock('../../api/download', () => ({ saveDownload: vi.fn() }))
@@ -52,6 +53,15 @@ function open(query: string) {
 
 // The same key may come as category or category[], however the client writes lists.
 const list = (params: URLSearchParams, key: string) => [...params.getAll(key), ...params.getAll(`${key}[]`)]
+
+describe('DailyReportPage dates', () => {
+  it.each(['date=abc', 'from=abc&to=2026-02-31'])("shows today's report for a link with %s", async (query) => {
+    open(query)
+    await screen.findByText('ITM-00001')
+    expect(requests[0].get('from') ?? requests[0].get('date')).toBe(todayInputValue())
+    expect(requests[0].get('to') ?? requests[0].get('date')).toBe(todayInputValue())
+  })
+})
 
 describe('DailyReportPage filters', () => {
   it('sends the filters in the URL to the report and the Excel export', async () => {

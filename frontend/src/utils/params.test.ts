@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyParamChanges } from './params'
+import { applyParamChanges, readDay } from './params'
 
 const apply = (query: string, changes: Parameters<typeof applyParamChanges>[1]) => applyParamChanges(new URLSearchParams(query), changes).toString()
 
@@ -33,5 +33,18 @@ describe('applyParamChanges (list pages keep their filters in the URL)', () => {
     const prev = new URLSearchParams('type=IN')
     applyParamChanges(prev, { type: 'OUT' })
     expect(prev.toString()).toBe('type=IN')
+  })
+})
+
+describe('readDay', () => {
+  const read = (query: string) => readDay(new URLSearchParams(query), 'date')
+
+  it('reads a calendar day', () => {
+    expect(read('date=2026-11-20')).toBe('2026-11-20')
+    expect(read('date=2028-02-29')).toBe('2028-02-29')
+  })
+
+  it.each(['', 'date=', 'date=abc', 'date=2026-11', 'date=2026-13-01', 'date=2026-02-31', 'date=11/20/2026'])('gives null for "%s"', (query) => {
+    expect(read(query)).toBeNull()
   })
 })
