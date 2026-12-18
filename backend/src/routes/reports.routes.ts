@@ -7,6 +7,8 @@ import {
   reconcileReport,
   exportReconcileReport,
   exportStockcard,
+  warehouseReport,
+  exportWarehouseReport,
 } from '../controllers/reports.controller';
 import { requireAuth, requirePermission, resolveCostCenter } from '../middleware/auth';
 
@@ -18,6 +20,9 @@ router.use(requireAuth, resolveCostCenter);
 const daily = requirePermission('viewDailyReport');
 router.get('/daily', daily, dailyReport);
 router.get('/daily/export', daily, exportDailyReport);
+// All Warehouses Balance: each product's balance in every warehouse the user may open.
+router.get('/warehouses', daily, warehouseReport);
+router.get('/warehouses/export', daily, exportWarehouseReport);
 
 const transactions = requirePermission('viewTransactionReport');
 router.get('/transactions', transactions, transactionReport);

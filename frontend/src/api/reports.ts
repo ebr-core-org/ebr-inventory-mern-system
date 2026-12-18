@@ -1,9 +1,10 @@
 import api, { cleanParams } from './client'
 import { saveDownload } from './download'
-import type { DailyReport, Id, Period, ReconcileReport, RequestOptions, TransactionReport } from './types'
+import type { DailyReport, Id, Period, ReconcileReport, RequestOptions, TransactionReport, WarehouseReport } from './types'
 
-// The Daily Report's item filter. stock is the balance on the report's day, not today's.
-export interface DailyReportFilters {
+// The item filter of the Daily Report and All Warehouses Balance. stock is the balance on the
+// report's day, not today's.
+export interface ReportFilters {
   search?: string
   stock?: string
   category?: string[]
@@ -13,7 +14,7 @@ export interface DailyReportFilters {
 // Daily Report: every item's ending balance at the end of `to` ("YYYY-MM-DD"), and for a range
 // (from < to) its beginning balance when `from` starts. filters: only the matching items. sort: a DAILY_REPORT_SORTS value ('' = category).
 export async function getDailyReport(
-  { from, to, sort, filters }: Period & { sort?: string; filters?: DailyReportFilters },
+  { from, to, sort, filters }: Period & { sort?: string; filters?: ReportFilters },
   { signal }: RequestOptions = {},
 ): Promise<DailyReport> {
   const { data } = await api.get<DailyReport>('/reports/daily', { params: cleanParams({ ...filters, from, to, sort }), signal })
@@ -28,12 +29,42 @@ export async function exportDailyReport({
   sort,
   hide = [],
   filters,
-}: Period & { sort?: string; hide?: string[]; filters?: DailyReportFilters }): Promise<void> {
+}: Period & { sort?: string; hide?: string[]; filters?: ReportFilters }): Promise<void> {
   const response = await api.get<Blob>('/reports/daily/export', {
     params: cleanParams({ ...filters, from, to, sort, hide: hide.join(',') }),
     responseType: 'blob',
   })
   saveDownload(response, `EBR_Daily_Report_${from === to ? to : `${from}_to_${to}`}.xlsx`)
+}
+
+// All Warehouses Balance: each product's balance at the end of `date` ("YYYY-MM-DD") in every
+// warehouse the user may open. sort: a WAREHOUSE_REPORT_SORTS value.
+// hide: hidden column keys; hidden warehouses don't count in the totals.
+interface WarehouseReportQuery {
+  date: string
+  sort?: string
+  hide?: string[]
+  filters?: ReportFilters
+}
+
+export async function getWarehouseReport(
+  { date, sort, hide = [], filters }: WarehouseReportQuery,
+  { signal }: RequestOptions = {},
+): Promise<WarehouseReport> {
+  const { data } = await api.get<WarehouseReport>('/reports/warehouses', {
+    params: cleanParams({ ...filters, date, sort, hide: hide.join(',') }),
+    signal,
+  })
+  return data
+}
+
+// The same report as an Excel file, saved by the browser.
+export async function exportWarehouseReport({ date, sort, hide = [], filters }: WarehouseReportQuery): Promise<void> {
+  const response = await api.get<Blob>('/reports/warehouses/export', {
+    params: cleanParams({ ...filters, date, sort, hide: hide.join(',') }),
+    responseType: 'blob',
+  })
+  saveDownload(response, `EBR_All_Warehouses_Balance_${date}.xlsx`)
 }
 
 // Transaction Report: IN and OUT totals per item from `from` to `to` ("YYYY-MM-DD", both included).

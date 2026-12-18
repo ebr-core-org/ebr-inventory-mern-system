@@ -16,6 +16,7 @@ import DashboardPage from './features/dashboard/DashboardPage'
 import DailyReportPage from './features/reports/DailyReportPage'
 import ReportsPage from './features/reports/ReportsPage'
 import TransactionReportPage from './features/reports/TransactionReportPage'
+import WarehouseReportPage from './features/reports/WarehouseReportPage'
 import ReservationsPage from './features/reservations/ReservationsPage'
 import ReconcilePage from './features/reconcile/ReconcilePage'
 import BisLookupPage from './features/bis/BisLookupPage'
@@ -45,6 +46,7 @@ export default function App() {
                 </Route>
                 <Route element={<PermissionRoute permission="viewDailyReport" />}>
                   <Route path="/reports/daily" element={<DailyReportPage />} />
+                  <Route path="/reports/warehouses" element={<WarehouseReportPage />} />
                 </Route>
                 <Route element={<PermissionRoute permission="viewTransactionReport" />}>
                   <Route path="/reports/transactions" element={<TransactionReportPage />} />

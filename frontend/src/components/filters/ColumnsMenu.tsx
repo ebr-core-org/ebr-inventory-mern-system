@@ -7,16 +7,26 @@ import eyeIcon from '../../assets/icons/eye.svg'
 import './FilterDropdown.css'
 
 // The "Columns" button of a report page and its checklist: unticking a column hides it on the page,
-// in print and in the Excel export. Changes apply at once. Item description and Ending balance
-// are always shown, so they aren't listed.
+// in print and in the Excel export. Changes apply at once. Columns that are always shown (isHideable)
+// aren't listed.
 //   columns: the report's columns that apply now; hidden: the hidden keys; onChange(hidden).
+//   lockedKeys: listed columns that can't be unticked right now, e.g. the last warehouse shown.
+//   note: the text under the list.
 interface ColumnsMenuProps {
   columns: ReportColumn[]
   hidden: string[]
   onChange: (hidden: string[]) => void
+  lockedKeys?: string[]
+  note?: string
 }
 
-export default function ColumnsMenu({ columns, hidden, onChange }: ColumnsMenuProps) {
+export default function ColumnsMenu({
+  columns,
+  hidden,
+  onChange,
+  lockedKeys = [],
+  note = 'Item description and Ending balance are always shown. Excel exports the same columns.',
+}: ColumnsMenuProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const popoverId = useId()
@@ -35,11 +45,13 @@ export default function ColumnsMenu({ columns, hidden, onChange }: ColumnsMenuPr
   }
 
   function toggle(key: string, isShown: boolean) {
-    // Keep `hidden` in the report's column order.
     const next = new Set(hidden)
     if (isShown) next.delete(key)
     else next.add(key)
-    onChange(columns.filter((column) => next.has(column.key)).map((column) => column.key))
+    // In the report's column order, after the hidden columns that don't apply right now (e.g. Beginning
+    // balance on a single day), so those are still hidden when they apply again.
+    const listed = columns.map((column) => column.key)
+    onChange([...hidden.filter((k) => !listed.includes(k)), ...listed.filter((k) => next.has(k))])
   }
 
   return (
@@ -79,13 +91,14 @@ export default function ColumnsMenu({ columns, hidden, onChange }: ColumnsMenuPr
                     <input
                       type="checkbox"
                       checked={!hidden.includes(column.key)}
+                      disabled={lockedKeys.includes(column.key)}
                       onChange={(event) => toggle(column.key, event.target.checked)}
                     />
                     <span className="filter-option-label">{column.label}</span>
                   </label>
                 ))}
               </div>
-              <p className="filter-note">Item description and Ending balance are always shown. Excel exports the same columns.</p>
+              <p className="filter-note">{note}</p>
             </section>
           </div>
         </div>

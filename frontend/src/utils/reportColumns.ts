@@ -10,6 +10,8 @@ export interface ReportColumn {
   // Shown only when an item had a physical count in the period (Transaction Report).
   adjustOnly?: boolean
   isNumber?: boolean
+  // A warehouse's balance (All Warehouses Balance); its key is the cost center.
+  isWarehouse?: boolean
 }
 
 // Always shown: what the report is about.
@@ -19,7 +21,6 @@ export const DAILY_REPORT_COLUMNS: ReportColumn[] = [
   { key: 'itemId', label: 'Item ID' },
   { key: 'description', label: 'Item description' },
   { key: 'brand', label: 'Brand name' },
-  { key: 'typeDesign', label: 'Type / design' },
   { key: 'category', label: 'Category' },
   { key: 'beginningBalance', label: 'Beginning balance', rangeOnly: true, isNumber: true },
   { key: 'netChange', label: 'Net change', rangeOnly: true, isNumber: true },
@@ -31,7 +32,6 @@ export const TRANSACTION_REPORT_COLUMNS: ReportColumn[] = [
   { key: 'itemId', label: 'Item ID' },
   { key: 'description', label: 'Item description' },
   { key: 'brand', label: 'Brand name' },
-  { key: 'typeDesign', label: 'Type / design' },
   { key: 'category', label: 'Category' },
   { key: 'in', label: 'In', isNumber: true },
   { key: 'out', label: 'Out', isNumber: true },
@@ -39,12 +39,32 @@ export const TRANSACTION_REPORT_COLUMNS: ReportColumn[] = [
   { key: 'endingBalance', label: 'Ending balance', isNumber: true },
 ]
 
+// The All Warehouses Balance columns: one per warehouse the server sends. Keep the other keys and the
+// order in step with backend reports.controller.ts warehouseBalances.
+export function warehouseReportColumns(warehouses: { value: string; label: string }[]): ReportColumn[] {
+  return [
+    { key: 'description', label: 'Item description' },
+    { key: 'category', label: 'Category' },
+    { key: 'brand', label: 'Brand name' },
+    ...warehouses.map(({ value, label }) => ({ key: value, label, isNumber: true, isWarehouse: true })),
+    { key: 'total', label: 'Total', isNumber: true },
+  ]
+}
+
 export const isHideable = (column: ReportColumn) => !LOCKED_COLUMNS.includes(column.key)
 
 // The hidden column keys in ?hide=, in the report's order. Unknown and locked keys are dropped.
 export function readHidden(searchParams: URLSearchParams, columns: ReportColumn[]): string[] {
   const keys = (searchParams.get('hide') ?? '').split(',').map((key) => key.trim())
   return columns.filter((column) => isHideable(column) && keys.includes(column.key)).map((column) => column.key)
+}
+
+// readHidden for All Warehouses Balance, which always shows a warehouse: hiding every one hides none,
+// as the server does.
+export function readHiddenWarehouses(searchParams: URLSearchParams, columns: ReportColumn[]): string[] {
+  const hidden = readHidden(searchParams, columns)
+  const warehouses = columns.filter((column) => column.isWarehouse).map((column) => column.key)
+  return warehouses.every((key) => hidden.includes(key)) ? hidden.filter((key) => !warehouses.includes(key)) : hidden
 }
 
 // The search params with ?hide= set to `hidden` (or removed when nothing is hidden).
