@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { server } from '../../../test/server'
+import { todayInputValue } from '../../utils/format'
 import WarehouseReportPage from './WarehouseReportPage'
 
 vi.mock('../../api/download', () => ({ saveDownload: vi.fn() }))
@@ -54,6 +55,12 @@ function open(query: string) {
 }
 
 describe('WarehouseReportPage', () => {
+  it("shows today's report when the date in the link is not a date", async () => {
+    open('date=abc')
+    await screen.findByText('2.25-17')
+    expect(requests[0].get('date')).toBe(todayInputValue())
+  })
+
   it('has a column for each warehouse the server sends, then the total', async () => {
     open('date=2026-11-20')
     const row = (await screen.findByText('2.25-17')).closest('tr')!

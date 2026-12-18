@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../api/auth'
 import { exportWarehouseReport, getWarehouseReport } from '../../api/reports'
 import { COST_CENTERS, isCostCenter } from '../../utils/costCenters'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
-import { applyParamChanges } from '../../utils/params'
+import { applyParamChanges, readDay } from '../../utils/params'
 import { readHiddenWarehouses, visibleColumns, warehouseReportColumns, withHidden } from '../../utils/reportColumns'
 import { WAREHOUSE_REPORT_SORTS, readSort } from '../../utils/sorts'
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
@@ -49,7 +49,7 @@ interface ReportResponse {
 // in Excel. Hidden warehouses don't count in the total, so hiding one loads the report again.
 export default function WarehouseReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const date = searchParams.get('date') || todayInputValue()
+  const date = readDay(searchParams, 'date') || todayInputValue()
   const sort = readSort(searchParams, WAREHOUSE_REPORT_SORTS)
   const filterState = useReportFilters()
   const { filterKey, itemFilters, filterText } = filterState

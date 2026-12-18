@@ -77,6 +77,8 @@ interface ReportEntry {
 }
 
 const SHEET_NAME = 'Summary Report';
+// How the first line of every export starts; the importer recognizes exports by it.
+const REPORT_EYEBROW = 'EBR Inventory System';
 // How far down the importer looks for the column headers.
 const HEADER_SEARCH_ROWS = 20;
 const MONTHS = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
@@ -164,7 +166,8 @@ export function parseRowDate(value: unknown): Date | null {
 // Reads the "Summary Report" sheet: ITEM DESCRIPTION (or ITEM CODE, in older files), BRAND NAME and
 // "ENDING BALANCE AS OF <date>". Optional: DATE (the day of that row's ending balance; blank uses the
 // "as of" date), TYPE / DESIGN and CATEGORY. Columns are found by their header, so files exported
-// from the Items page can be imported again.
+// from the Items page can be imported again. The app's other exports have no TYPE / DESIGN, which is part
+// of what identifies an item, so they are refused: their items would be added a second time.
 // Returns the valid rows (each with `date`, or null when it has none), the rows that can't be
 // imported, and the "as of" date.
 export async function readSummaryReport(
@@ -199,6 +202,7 @@ export async function readSummaryReport(
 
   // Column numbers, by what they hold. asOf: the date in the ENDING BALANCE header.
   const columns: {
+    itemId?: number;
     code?: number;
     brand?: number;
     typeDesign?: number;
@@ -210,6 +214,7 @@ export async function readSummaryReport(
   sheet.getRow(headerRow).eachCell((cell, col) => {
     const header = Item.normalize(cellText(cell));
     if (header === 'ITEM DESCRIPTION' || header === 'ITEM CODE') columns.code = col;
+    else if (header === 'ITEM ID') columns.itemId = col;
     else if (header === 'BRAND NAME') columns.brand = col;
     else if (header === 'TYPE / DESIGN' || header === 'TYPE/DESIGN') columns.typeDesign = col;
     else if (header === 'CATEGORY') columns.category = col;
@@ -228,6 +233,16 @@ export async function readSummaryReport(
     throw new HttpError(
       400,
       `The "${sheet.name}" sheet doesn't follow the Summary Report format. Missing column: ${missing.map(([, label]) => label).join(', ')}.`,
+    );
+  }
+
+  // An export starts with the title block (see addReportTable), or has item IDs if that was deleted.
+  const isExport =
+    (headerRow > 1 && cellText(sheet.getRow(1).getCell(1)).trim().startsWith(REPORT_EYEBROW)) || columns.itemId;
+  if (isExport && !columns.typeDesign) {
+    throw new HttpError(
+      400,
+      "This exported report has no TYPE / DESIGN column, so its items can't be matched with the ones you already have. Use Export on the Items page instead.",
     );
   }
 
@@ -304,7 +319,7 @@ function addReportTable(sheet: ExcelJS.Worksheet, columns: ReportColumn[], heade
   const lastCol = columns.length;
   const fullWidth = (row: ExcelJS.Row) => sheet.mergeCells(row.number, 1, row.number, lastCol);
 
-  const eyebrow = sheet.addRow([`EBR Inventory System · ${costCenterName}`]);
+  const eyebrow = sheet.addRow([`${REPORT_EYEBROW} · ${costCenterName}`]);
   eyebrow.font = { size: 10, color: MUTED };
   fullWidth(eyebrow);
   const titleRow = sheet.addRow([title]);

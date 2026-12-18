@@ -8,6 +8,7 @@ import { TRANSACTION_REPORT_COLUMNS, applicableColumns, readHidden, visibleColum
 import { getErrorMessage } from '../../api/auth'
 import { exportTransactionReport, getTransactionReport } from '../../api/reports'
 import { formatNumber, todayInputValue } from '../../utils/format'
+import { readDay } from '../../utils/params'
 import { costCenterLabel } from '../../utils/costCenters'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
@@ -79,8 +80,8 @@ interface ReportResponse {
 export default function TransactionReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { costCenter } = useCostCenter()
-  const from = searchParams.get('from') || searchParams.get('to') || todayInputValue()
-  const to = searchParams.get('to') || from
+  const from = readDay(searchParams, 'from') || readDay(searchParams, 'to') || todayInputValue()
+  const to = readDay(searchParams, 'to') || from
   const period = `${from}|${to}`
   const hidden = readHidden(searchParams, TRANSACTION_REPORT_COLUMNS)
   const [page, setPage] = useState({ period, number: 1 })
