@@ -295,7 +295,7 @@ describe('All Warehouses Balance', () => {
     const res = await as(admin).get(url);
     expect(res.status).toBe(200);
     expect(res.body.warehouses.map((w: { value: string }) => w.value)).toEqual([
-      'warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota',
+      'warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota', 'ryan-peddling', 'tyrepro',
     ]);
     expect(res.body.warehouses[1].label).toBe('Servitek (#2 - #7)');
     const tubes = find(res, '2.25-17', 'TUBES');
@@ -382,11 +382,11 @@ describe('All Warehouses Balance', () => {
     const { rows, header } = await sheetRows(res.body);
     expect(header).toEqual([
       'ITEM DESCRIPTION', 'CATEGORY', 'BRAND NAME',
-      'WAREHOUSE #1', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'CARLOTA', 'TOTAL',
+      'WAREHOUSE #1', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'CARLOTA', 'RYAN PEDDLING', 'TYREPRO', 'TOTAL',
     ]);
     const [row, ...rest] = rows.slice(rows.indexOf(header) + 1);
     expect(rest).toEqual([]);
-    expect([row[0], row[3], row[4], row[7], row[8]]).toEqual(['2.25-17', undefined, 4, 6, 10]);
+    expect([row[0], row[3], row[4], row[7], row[8], row[9], row[10]]).toEqual(['2.25-17', undefined, 4, 6, undefined, undefined, 10]);
     expect(await sheetText(res.body)).toContain('filtered by Category: TUBES');
     const log = await AuditLog.findOne({ action: 'report.warehouses_export' }).lean();
     expect(log!.details).toMatchObject({ date: '2026-11-20', count: 1, filtered: true });
@@ -396,7 +396,7 @@ describe('All Warehouses Balance', () => {
     const res = await as(admin).get(`${url}&hide=carlota,repair-shop`);
     expect(find(res, '2.25-17', 'TUBES')[0]).toMatchObject({ balances: { servitek: 4 }, total: 4 });
     expect(codes(res).sort()).toEqual(['2.25-17', 'NS40']); // the others are only in Carlota or the repair shop
-    expect(res.body.warehouses).toHaveLength(5); // the Columns menu still lists them
+    expect(res.body.warehouses).toHaveLength(7); // the Columns menu still lists them
     // With both of its warehouses hidden, the tube isn't listed at all.
     expect(codes(await as(admin).get(`${url}&hide=carlota,servitek&category=TUBES`))).toEqual([]);
   });
@@ -411,7 +411,7 @@ describe('All Warehouses Balance', () => {
 
   it('ignores hiding every warehouse, the description and unknown columns', async () => {
     const all = (await as(admin).get(url)).body.rows;
-    const everyOne = 'warehouse-1,servitek,repair-shop,accessory-shop,carlota';
+    const everyOne = 'warehouse-1,servitek,repair-shop,accessory-shop,carlota,ryan-peddling,tyrepro';
     for (const hide of [everyOne, 'description', 'bogus,code', 'brand,total']) {
       expect((await as(admin).get(`${url}&hide=${hide}`)).body.rows, hide).toEqual(all);
     }
@@ -432,10 +432,10 @@ describe('All Warehouses Balance', () => {
       .buffer(true)
       .parse(binary);
     const { rows, header } = await sheetRows(res.body);
-    expect(header).toEqual(['ITEM DESCRIPTION', 'CATEGORY', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'TOTAL']);
-    expect(rows.at(-1)).toEqual(['2.25-17', 'TUBES', 4, undefined, undefined, 4]);
+    expect(header).toEqual(['ITEM DESCRIPTION', 'CATEGORY', 'SERVITEK (#2 - #7)', 'REPAIR SHOP', 'ACCESSORY SHOP', 'RYAN PEDDLING', 'TYREPRO', 'TOTAL']);
+    expect(rows.at(-1)).toEqual(['2.25-17', 'TUBES', 4, undefined, undefined, undefined, undefined, 4]);
     const text = await sheetText(res.body);
-    expect(text).toContain('Servitek (#2 - #7), Repair shop, Accessory shop');
+    expect(text).toContain('Servitek (#2 - #7), Repair shop, Accessory shop, Ryan Peddling, Tyrepro');
     expect(text).not.toContain('All warehouses');
     const log = await AuditLog.findOne({ action: 'report.warehouses_export' }).lean();
     expect(log!.details).toMatchObject({ hide: ['brand', 'warehouse-1', 'carlota'] });

@@ -1,21 +1,35 @@
 import { describe, expect, it } from 'vitest'
 // 'mars' stands for a value that isn't a cost center (old or mistyped data).
 import type { CostCenter } from '../api/types'
-import { COST_CENTERS, costCenterLabel, isCostCenter, userCostCenters } from './costCenters'
+import { COST_CENTERS, COST_CENTER_MARKS, costCenterLabel, isCostCenter, userCostCenters } from './costCenters'
 
 describe('cost centers', () => {
-  it('knows the five cost centers and their labels', () => {
-    expect(COST_CENTERS.map((c) => c.value)).toEqual(['warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota'])
+  it('knows the seven cost centers and their labels', () => {
+    expect(COST_CENTERS.map((c) => c.value)).toEqual([
+      'warehouse-1',
+      'servitek',
+      'repair-shop',
+      'accessory-shop',
+      'carlota',
+      'ryan-peddling',
+      'tyrepro',
+    ])
     expect(costCenterLabel('servitek')).toBe('Servitek (#2 - #7)')
     expect(costCenterLabel('mars')).toBe('')
     expect(isCostCenter('carlota')).toBe(true)
     expect(isCostCenter('Carlota')).toBe(false)
   })
+
+  it('gives each one its own two-character mark', () => {
+    const marks = COST_CENTERS.map((c) => COST_CENTER_MARKS[c.value])
+    expect(new Set(marks).size).toBe(COST_CENTERS.length)
+    for (const mark of marks) expect(mark).toMatch(/^[A-Z][A-Z0-9]$/)
+  })
 })
 
 describe('userCostCenters', () => {
   it('gives admins every cost center', () => {
-    expect(userCostCenters({ role: 'admin', costCenters: ['servitek'] })).toHaveLength(5)
+    expect(userCostCenters({ role: 'admin', costCenters: ['servitek'] })).toHaveLength(7)
   })
 
   it('gives others their assigned ones, in the usual order, ignoring unknown values', () => {

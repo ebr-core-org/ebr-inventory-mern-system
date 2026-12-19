@@ -239,8 +239,8 @@ async function xlsx(rows: unknown[][]) {
   return Buffer.from(await workbook.xlsx.writeBuffer());
 }
 const HEADER = ['ITEM DESCRIPTION', 'BRAND NAME', 'TYPE / DESIGN', 'ENDING BALANCE AS OF NOVEMBER 20, 2026', 'DATE'];
-const upload = (file: Buffer, user = admin) =>
-  as(user).post('/api/items/import', file).set('Content-Type', 'application/octet-stream').set('X-File-Name', 'stock%20nov.xlsx');
+const upload = (file: Buffer, user = admin, costCenter?: string) =>
+  as(user, costCenter).post('/api/items/import', file).set('Content-Type', 'application/octet-stream').set('X-File-Name', 'stock%20nov.xlsx');
 
 describe('POST /api/items/import', () => {
   let file: Buffer;
@@ -306,6 +306,19 @@ describe('POST /api/items/import', () => {
     expect(res.body.added).toBe(0);
     expect(res.body.skippedExisting).toHaveLength(3);
     expect(await Item.countDocuments()).toBe(3);
+  });
+
+  it.each(['ryan-peddling', 'tyrepro'])('fills the empty warehouse %s without touching the others', async (costCenter) => {
+    await upload(file); // the same items in Servitek
+    const servitek = JSON.stringify(await Item.find({ costCenter: 'servitek' }).sort({ itemId: 1 }).lean());
+    expect((await as(admin, costCenter).get('/api/items')).body.total).toBe(0);
+
+    const res = await upload(file, admin, costCenter);
+
+    expect(res.status).toBe(201);
+    expect(res.body).toMatchObject({ added: 3, skippedExisting: [] });
+    expect((await as(admin, costCenter).get('/api/items')).body.total).toBe(3);
+    expect(JSON.stringify(await Item.find({ costCenter: 'servitek' }).sort({ itemId: 1 }).lean())).toBe(servitek);
   });
 
   it('refuses an empty upload and non-Excel files', async () => {
