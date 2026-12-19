@@ -34,6 +34,8 @@ import EditItemPanel from './EditItemPanel'
 import AddItemPanel from './AddItemPanel'
 import AdjustCountPanel from '../adjust-count/AdjustCountPanel'
 import { useAuth } from '../auth/useAuth'
+import { useCostCenter } from '../costCenter/useCostCenter'
+import { costCenterLabel } from '../../utils/costCenters'
 import { can } from '../../utils/permissions'
 import { ITEM_SORTS, readSort } from '../../utils/sorts'
 import { applyParamChanges } from '../../utils/params'
@@ -91,6 +93,7 @@ export default function ItemsPage() {
   const { user } = useAuth()
   // Only logged-in users reach the Items page.
   const isAdmin = user!.role === 'admin'
+  const { costCenter } = useCostCenter()
   const canAddItems = can(user, 'addItems')
   // Edit item details only; archive, restore and the balance check stay admin-only.
   const canEditItems = can(user, 'editItems')
@@ -119,7 +122,8 @@ export default function ItemsPage() {
   const [error, setError] = useState('')
 
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const [isImporting, setIsImporting] = useState(false)
+  // The chosen Excel file, until the admin confirms the warehouse it goes into.
+  const [confirmImport, setConfirmImport] = useState<{ file: File; isBusy: boolean; error: string } | null>(null)
   const [isExporting, setIsExporting] = useState(false)
   const [isExportingList, setIsExportingList] = useState(false)
   const [importResult, setImportResult] = useState<ImportShown | null>(null)
@@ -199,21 +203,24 @@ export default function ItemsPage() {
     }
   }, [isAdmin, reloadKey])
 
-  async function handleFileChosen(event: ChangeEvent<HTMLInputElement>) {
+  function handleFileChosen(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = '' // so choosing the same file again still triggers a change
-    if (!file) return
+    if (file) setConfirmImport({ file, isBusy: false, error: '' })
+  }
 
-    setIsImporting(true)
+  async function handleImport() {
+    // The Import dialog only opens once a file is chosen.
+    const { file } = confirmImport!
+    setConfirmImport({ file, isBusy: true, error: '' })
     setImportResult(null)
     setError('')
     try {
       setImportResult({ fileName: file.name, ...(await importItems(file)) })
+      setConfirmImport(null)
       reload()
     } catch (err) {
-      setError(getErrorMessage(err, 'Could not import the file.'))
-    } finally {
-      setIsImporting(false)
+      setConfirmImport({ file, isBusy: false, error: getErrorMessage(err, 'Could not import the file.') })
     }
   }
 
@@ -411,9 +418,9 @@ export default function ItemsPage() {
                     Adjust to Count
                   </Button>
                   <input ref={fileInputRef} type="file" accept=".xlsx,.xlsm" hidden onChange={handleFileChosen} />
-                  <Button variant="secondary" onClick={() => fileInputRef.current?.click()} isLoading={isImporting}>
-                    {!isImporting && <Icon src={uploadIcon} />}
-                    {isImporting ? 'Importing…' : 'Import Excel'}
+                  <Button variant="secondary" onClick={() => fileInputRef.current?.click()}>
+                    <Icon src={uploadIcon} />
+                    Import Excel
                   </Button>
                   {latestImport && (
                     <Button
@@ -796,6 +803,27 @@ export default function ItemsPage() {
           error={confirmBatch.error}
           onConfirm={handleBatch}
           onCancel={() => setConfirmBatch(null)}
+        />
+      )}
+
+      {confirmImport && (
+        <ConfirmDialog
+          title={`Import into ${costCenterLabel(costCenter)}?`}
+          message={
+            <>
+              <p>
+                New items in <strong>{confirmImport.file.name}</strong> will be added to{' '}
+                <strong>{costCenterLabel(costCenter)}</strong> with their opening balances. Items it already has are skipped.
+              </p>
+              <p>Wrong warehouse? Cancel, then pick the right one in the sidebar.</p>
+            </>
+          }
+          confirmLabel={`Import into ${costCenterLabel(costCenter)}`}
+          tone="primary"
+          isBusy={confirmImport.isBusy}
+          error={confirmImport.error}
+          onConfirm={handleImport}
+          onCancel={() => setConfirmImport(null)}
         />
       )}
 
