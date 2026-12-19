@@ -161,6 +161,11 @@ describe('readSummaryReport', () => {
     });
   });
 
+  it('refuses an exported report without TYPE / DESIGN, even with its title block removed', async () => {
+    const file = await xlsx([['ITEM ID', 'ITEM DESCRIPTION', 'BRAND NAME', 'ENDING BALANCE'], ['ITM-00001', 'OIL', 'SHELL', 3]]);
+    await expect(readSummaryReport(file)).rejects.toMatchObject({ status: 400, message: expect.stringContaining('TYPE / DESIGN') });
+  });
+
   it('refuses a file that is not Excel', async () => {
     await expect(readSummaryReport(Buffer.from('not a spreadsheet'))).rejects.toMatchObject({ status: 400 });
   });

@@ -11,7 +11,7 @@ import { exportDailyReport, getDailyReport } from '../../api/reports'
 import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
 import { costCenterLabel } from '../../utils/costCenters'
 import { DAILY_REPORT_SORTS, readSort } from '../../utils/sorts'
-import { applyParamChanges } from '../../utils/params'
+import { applyParamChanges, readDay } from '../../utils/params'
 import { useCostCenter } from '../costCenter/useCostCenter'
 import arrowLeftIcon from '../../assets/icons/arrow-left.svg'
 import calendarIcon from '../../assets/icons/calendar.svg'
@@ -52,9 +52,9 @@ interface ReportResponse {
 export default function DailyReportPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const { costCenter } = useCostCenter()
-  const date = searchParams.get('date')
-  const to = searchParams.get('to') || date || searchParams.get('from') || todayInputValue()
-  const from = searchParams.get('from') || to
+  const date = readDay(searchParams, 'date')
+  const to = readDay(searchParams, 'to') || date || readDay(searchParams, 'from') || todayInputValue()
+  const from = readDay(searchParams, 'from') || to
   const isRange = from < to
   const sort = readSort(searchParams, DAILY_REPORT_SORTS)
   const hidden = readHidden(searchParams, DAILY_REPORT_COLUMNS)

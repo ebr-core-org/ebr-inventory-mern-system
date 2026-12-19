@@ -11,3 +11,13 @@ export function applyParamChanges(
   }
   return next
 }
+
+// A calendar day from the URL ("2026-11-20"), or null when it's missing or not a real day, as in a
+// mistyped link. Formatting such a date would crash the page.
+export function readDay(searchParams: URLSearchParams, key: string): string | null {
+  const value = searchParams.get(key) ?? ''
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null
+  const date = new Date(`${value}T00:00:00Z`)
+  // February 31 becomes March 3, so compare it with what was asked for.
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value) ? value : null
+}
