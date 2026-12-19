@@ -27,7 +27,7 @@
   box-shadow: var(--shadow-md);
 }
 
-/* Branch row: a letter badge in the icon column, the name beside it when expanded. */
+/* Branch row: a short mark (W1, SV) in the icon column, the name beside it when expanded. */
 .sidebar-branch {
   display: flex;
   gap: var(--space-2);

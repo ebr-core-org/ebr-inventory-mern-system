@@ -5,7 +5,7 @@ import { useCostCenter } from '../../features/costCenter/useCostCenter'
 import { usePendingReservations } from '../../hooks/usePendingReservations'
 import { viewPath } from '../../utils/rememberedViews'
 import { REPORT_PERMISSIONS, TRANSACTION_VIEW_PERMISSIONS, canAny } from '../../utils/permissions'
-import { COST_CENTERS, costCenterLabel } from '../../utils/costCenters'
+import { COST_CENTERS, COST_CENTER_MARKS, costCenterLabel } from '../../utils/costCenters'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
 import Icon from '../ui/Icon'
@@ -52,6 +52,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   const reservations = usePendingReservations({ enabled: links.some((link) => link.to === '/reservations') })
   const { costCenter, allowed, canSwitch, setCostCenter } = useCostCenter()
   const label = costCenterLabel(costCenter)
+  const mark = costCenter ? COST_CENTER_MARKS[costCenter] : ''
   const [isPickerOpen, setIsPickerOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const pickerId = useId()
@@ -89,7 +90,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
         className={`sidebar-panel ${isPickerOpen ? 'is-pinned' : ''}`}
         aria-label="Main"
       >
-        {/* Collapsed: the cost center's initial. Expanded: its name, a button that opens the
+        {/* Collapsed: the cost center's short mark. Expanded: its name, a button that opens the
             cost center card for users with several cost centers. */}
         {canSwitch ? (
           <button
@@ -103,7 +104,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
             onClick={() => setIsPickerOpen((open) => !open)}
           >
             <span className="sidebar-branch-mark" aria-hidden="true">
-              {label.charAt(0)}
+              {mark}
             </span>
             <span className="sidebar-branch-control sidebar-branch-name">
               <span className="visually-hidden">Warehouse: </span>
@@ -114,7 +115,7 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
         ) : (
           <div className="sidebar-branch" title={`Warehouse: ${label}`}>
             <span className="sidebar-branch-mark" aria-hidden="true">
-              {label.charAt(0)}
+              {mark}
             </span>
             <span className="sidebar-branch-control sidebar-branch-name">
               <span className="visually-hidden">Warehouse: </span>
@@ -236,7 +237,7 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }: C
             onClick={() => (c.value === value ? onClose({ returnFocus: true }) : onSelect(c.value))}
           >
             <span className="cost-center-option-mark" aria-hidden="true">
-              {c.label.charAt(0)}
+              {COST_CENTER_MARKS[c.value]}
             </span>
             <span className="cost-center-option-label">{c.label}</span>
             {c.value === value && <Icon src={checkIcon} tone="success" size={16} />}

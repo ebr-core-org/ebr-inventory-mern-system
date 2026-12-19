@@ -7,7 +7,21 @@ export const COST_CENTERS: { value: CostCenter; label: string }[] = [
   { value: 'repair-shop', label: 'Repair shop' },
   { value: 'accessory-shop', label: 'Accessory shop' },
   { value: 'carlota', label: 'Carlota' },
+  { value: 'ryan-peddling', label: 'Ryan Peddling' },
+  { value: 'tyrepro', label: 'Tyrepro' },
 ]
+
+// The short mark in the sidebar's badges, where the name doesn't fit. Each must be unique: two
+// characters, as several names start with the same letter.
+export const COST_CENTER_MARKS: Record<CostCenter, string> = {
+  'warehouse-1': 'W1',
+  servitek: 'SV',
+  'repair-shop': 'RS',
+  'accessory-shop': 'AS',
+  carlota: 'CL',
+  'ryan-peddling': 'RP',
+  tyrepro: 'TP',
+}
 
 export const DEFAULT_COST_CENTER: CostCenter = 'servitek'
 
