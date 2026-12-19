@@ -1,6 +1,6 @@
 // The cost centers (branches). Each has its own items, transactions, reservations,
 // receiving reports and reports. Keep in step with frontend utils/costCenters.ts.
-export type CostCenter = 'warehouse-1' | 'servitek' | 'repair-shop' | 'accessory-shop' | 'carlota';
+export type CostCenter = 'warehouse-1' | 'servitek' | 'repair-shop' | 'accessory-shop' | 'carlota' | 'ryan-peddling' | 'tyrepro';
 
 export const COST_CENTERS: { value: CostCenter; label: string }[] = [
   { value: 'warehouse-1', label: 'Warehouse #1' },
@@ -8,6 +8,8 @@ export const COST_CENTERS: { value: CostCenter; label: string }[] = [
   { value: 'repair-shop', label: 'Repair shop' },
   { value: 'accessory-shop', label: 'Accessory shop' },
   { value: 'carlota', label: 'Carlota' },
+  { value: 'ryan-peddling', label: 'Ryan Peddling' },
+  { value: 'tyrepro', label: 'Tyrepro' },
 ];
 export const COST_CENTER_VALUES = COST_CENTERS.map((c) => c.value);
 

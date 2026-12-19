@@ -76,6 +76,8 @@ describe('cost center labels', () => {
     ['warehouse-1', 'Warehouse_1'],
     ['repair-shop', 'Repair_shop'],
     ['carlota', 'Carlota'],
+    ['ryan-peddling', 'Ryan_Peddling'],
+    ['tyrepro', 'Tyrepro'],
   ])('file name for %s is %s', (value, expected) => {
     expect(costCenterFileName(value)).toBe(expected);
   });

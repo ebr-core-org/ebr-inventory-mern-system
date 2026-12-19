@@ -7,7 +7,7 @@ export type Id = string
 export type IsoDate = string
 
 // backend/src/config/costCenters.js (and frontend utils/costCenters.js).
-export type CostCenter = 'warehouse-1' | 'servitek' | 'repair-shop' | 'accessory-shop' | 'carlota'
+export type CostCenter = 'warehouse-1' | 'servitek' | 'repair-shop' | 'accessory-shop' | 'carlota' | 'ryan-peddling' | 'tyrepro'
 
 // backend/src/models/User.js ROLES.
 export type Role = 'admin' | 'warehouse' | 'encoder' | 'accounting' | 'sales'
