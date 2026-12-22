@@ -34,6 +34,9 @@ const userSchema = new mongoose.Schema(
     costCenter: { type: String, enum: [...COST_CENTER_VALUES, null], default: undefined },
     isActive: { type: Boolean, default: true },
     lastLoginAt: Date,
+    // Put in each session token at login (claim sv). Signing out adds 1, which ends every session
+    // the user has, on every computer (middleware/auth.ts). Missing on accounts saved before: 0.
+    sessionVersion: { type: Number, default: 0 },
   },
   {
     timestamps: true,

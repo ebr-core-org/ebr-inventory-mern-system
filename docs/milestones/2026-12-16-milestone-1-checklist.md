@@ -119,7 +119,7 @@ For details on each feature, see [2026-12-16-milestone-1.md](2026-12-16-mileston
 ## To be implemented
 
 - [ ] User login block attempt issue
-- [ ] End sessions on the server at sign-out
+- [x] End sessions on the server at sign-out (signing out ends the user's sessions on every computer)
 - [ ] Security headers
 - [x] Trust proxy setting for per-IP login limits (PR #94; after release, check the live Activity log shows real IPs)
 - [ ] Fixed JWT signing algorithm and secret strength check

@@ -3,8 +3,9 @@ import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
 import User from '../models/User';
 import HttpError from '../utils/httpError';
-import { AUTH_COOKIE } from '../middleware/auth';
+import { AUTH_COOKIE, sessionIsCurrent } from '../middleware/auth';
 import { recordQuietly } from '../services/audit.service';
+import { disconnectUser } from '../services/events.service';
 import { lockRemaining, recordFailure, clearFailures } from '../services/loginThrottle.service';
 import { jwtSecret, jwtExpiresIn, nodeEnv } from '../config/env';
 
@@ -66,7 +67,8 @@ export async function login(req: Request, res: Response) {
   await clearFailures(userId, req.ip);
 
   // failure is null, so user is set. jwtExpiresIn: a time span such as "8h" (config/env).
-  const token = jwt.sign({ sub: user!.id, role: user!.role }, jwtSecret, { expiresIn: jwtExpiresIn as jwt.SignOptions['expiresIn'] });
+  // sv: signing out changes the user's sessionVersion, which ends this token (middleware/auth.ts).
+  const token = jwt.sign({ sub: user!.id, role: user!.role, sv: user!.sessionVersion ?? 0 }, jwtSecret, { expiresIn: jwtExpiresIn as jwt.SignOptions['expiresIn'] });
   // Signed just above with expiresIn, so it decodes to an object with exp.
   const { exp } = jwt.decode(token) as jwt.JwtPayload & { exp: number };
 
@@ -78,20 +80,33 @@ export async function login(req: Request, res: Response) {
   res.json({ user });
 }
 
-// Works without a valid session (so a stale tab can always log out); logged only when the
-// cookie still says who is logging out.
+// Ends the user's sessions on the server: every token they hold, on every computer, stops
+// working, and their open live-update streams close. Works without a valid session (so a stale
+// tab can always log out); an expired, bad or already-ended cookie only clears the cookie, so it
+// can't end the newer sessions the user signed in to since.
 export async function logout(req: Request, res: Response) {
   const user = await userFromCookie(req);
-  if (user) await recordQuietly(req, { action: 'auth.logout', actor: user });
+  if (user) {
+    // Only if no other sign-out got there first, so two at once end the sessions once.
+    // Accounts saved before sessionVersion don't have it (null matches a missing field).
+    const current = user.sessionVersion || { $in: [0, null] };
+    const ended = await User.updateOne({ _id: user._id, sessionVersion: current }, { $inc: { sessionVersion: 1 } });
+    if (ended.modifiedCount) {
+      disconnectUser(user._id);
+      await recordQuietly(req, { action: 'auth.logout', actor: user });
+    }
+  }
   res.clearCookie(AUTH_COOKIE, cookieOptions);
   res.status(204).end();
 }
 
+// The user whose session the cookie holds, or null when it is missing, bad, expired or ended.
 async function userFromCookie(req: Request) {
   try {
     // A missing or bad cookie throws, which returns null.
-    const { sub } = jwt.verify(req.cookies?.[AUTH_COOKIE], jwtSecret) as jwt.JwtPayload;
-    return await User.findById(sub).lean();
+    const payload = jwt.verify(req.cookies?.[AUTH_COOKIE], jwtSecret) as jwt.JwtPayload;
+    const user = await User.findById(payload.sub).lean();
+    return user && sessionIsCurrent(payload, user) ? user : null;
   } catch {
     return null;
   }
