@@ -3,7 +3,7 @@ import Item from '../models/Item';
 import HttpError from '../utils/httpError';
 import { today } from '../utils/parse';
 
-const { CATEGORIES } = Item;
+const { DEFAULT_CATEGORIES } = Item;
 
 // A row read from an imported file. date: that row's ending-balance day, or null.
 export interface ImportedRow {
@@ -102,7 +102,7 @@ const CATEGORY_BY_TYPE: Record<string, string> = {
 export function categoryFor(code: string, typeDesign: string): string {
   const category: string | undefined =
     typeDesign === 'BOSCH' ? (/\bBATT/.test(code) ? 'BATTERIES' : 'PARTS & ACCESSORIES') : CATEGORY_BY_TYPE[typeDesign];
-  return CATEGORIES.includes(category as string) ? (category as string) : 'OTHERS';
+  return DEFAULT_CATEGORIES.includes(category as string) ? (category as string) : 'OTHERS';
 }
 
 // The value Excel shows, whatever the cell holds (formula, rich text, hyperlink, ...).
@@ -172,6 +172,9 @@ export function parseRowDate(value: unknown): Date | null {
 // imported, and the "as of" date.
 export async function readSummaryReport(
   buffer: ArrayBuffer | Buffer,
+  // The categories a CATEGORY cell may name (the defaults and the ones items already have); any other
+  // value is worked out from TYPE / DESIGN instead, so a typo in a sheet doesn't add a new category.
+  knownCategories: readonly string[] = DEFAULT_CATEGORIES,
 ): Promise<{ rows: ImportedRow[]; invalid: InvalidRow[]; asOf: Date | null }> {
   const workbook = new ExcelJS.Workbook();
   try {
@@ -284,7 +287,7 @@ export async function readSummaryReport(
     }
 
     const givenCategory = columns.category && Item.normalize(cellText(row.getCell(columns.category)));
-    const category = CATEGORIES.includes(givenCategory as string) ? (givenCategory as string) : categoryFor(code, typeDesign);
+    const category = knownCategories.includes(givenCategory as string) ? (givenCategory as string) : categoryFor(code, typeDesign);
     rows.push({ ...entry, category, balance, date });
   }
 

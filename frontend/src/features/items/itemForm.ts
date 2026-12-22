@@ -17,7 +17,7 @@ export const EMPTY_ITEM_FORM: ItemForm = { category: '', code: '', brand: '', ba
 // parsed low-stock threshold (null when blank: no alert).
 export function validateItemForm(form: ItemForm) {
   const errors: ItemFormErrors = {}
-  if (!form.category) errors.category = 'Select a category'
+  if (!form.category.trim()) errors.category = 'Select or type a category'
   if (!form.code.trim()) errors.code = 'Enter an item description'
   const balanceForwarded = form.balanceForwarded === '' ? 0 : Number(form.balanceForwarded)
   // Negative is allowed: the item starts with more out than on hand.
