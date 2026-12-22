@@ -95,6 +95,34 @@ describe('POST /api/items (Add Item)', () => {
   });
 });
 
+describe('typed-in categories', () => {
+  it('saves a new category and offers it in every cost center, before OTHERS', async () => {
+    const res = await newItem({ category: '  car   care ' });
+    expect(res.status).toBe(201);
+    expect(res.body.item.category).toBe('CAR CARE');
+
+    const { body } = await as(admin, 'carlota').get('/api/items/categories');
+    expect(body.categories.slice(-2)).toEqual(['CAR CARE', 'OTHERS']);
+    expect(body.categories).toEqual(expect.arrayContaining([...Item.DEFAULT_CATEGORIES]));
+  });
+
+  it('lists the new category in the filter of the cost center whose items have it', async () => {
+    await newItem({ category: 'CAR CARE' });
+
+    const servitek = await as(admin, 'servitek').get('/api/items/facets');
+    expect(servitek.body.categories).toContainEqual({ value: 'CAR CARE', count: 1 });
+    expect(servitek.body.categories.at(-1)).toEqual({ value: 'OTHERS', count: 0 });
+    const carlota = await as(admin, 'carlota').get('/api/items/facets');
+    expect(carlota.body.categories.map((c: { value: string }) => c.value)).not.toContain('CAR CARE');
+  });
+
+  it('refuses a missing category', async () => {
+    const res = await newItem({ category: ' ' });
+    expect(res.status).toBe(400);
+    expect(res.body.message).toBe('Select or type a category');
+  });
+});
+
 describe('PATCH /api/items/:id (Edit Item)', () => {
   let item: ItemDoc;
   beforeEach(async () => {
@@ -294,6 +322,23 @@ describe('POST /api/items/import', () => {
       expect(imported.lastTransactionType ?? null, imported.code).toBe(recalculated.lastTransactionType);
       expect(after.map((e) => e.endingBalance), imported.code).toEqual(entries.map((e) => e.endingBalance));
     }
+  });
+
+  it('keeps a CATEGORY that items already have, and works out one it has never seen', async () => {
+    await newItem({ code: 'WAX', category: 'CAR CARE' });
+    const withCategories = await xlsx([
+      [...HEADER, 'CATEGORY'],
+      ['SHAMPOO', '', '', 1, '', 'car care'],
+      ['155 R12', '', 'TIRE', 1, '', 'TYPO TIRES'],
+    ]);
+
+    expect((await upload(withCategories, admin, 'carlota')).status).toBe(201);
+
+    const items = await Item.find({ costCenter: 'carlota' }).sort({ itemId: 1 }).lean();
+    expect(items.map((i) => [i.code, i.category])).toEqual([
+      ['SHAMPOO', 'CAR CARE'],
+      ['155 R12', 'TIRES'],
+    ]);
   });
 
   it('skips items that already exist, archived ones included', async () => {

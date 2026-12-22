@@ -20,8 +20,8 @@ import AuditLog from '../src/models/AuditLog';
 import { isCostCenter, costCenterLabel, type CostCenter } from '../src/config/costCenters';
 import { recalculateItem } from '../src/services/balance.service';
 import { itemTarget, describe } from '../src/services/audit.service';
+import { categoryChoices } from '../src/services/categories.service';
 
-const { CATEGORIES } = Item;
 const { BALANCE_FORWARDED, openingEntry } = Transaction;
 
 // The command line, once checked.
@@ -52,7 +52,7 @@ function readArgs(argv: string[]): MoveArgs {
   const usage =
     'Usage: npx tsx scripts/move-items-cost-center.ts --category="JUNK BATTERIES" --from=servitek --to=warehouse-1 --by=<admin user ID> [--apply]';
   const category = Item.normalize(args.category);
-  if (!CATEGORIES.includes(category)) throw new Error(`Unknown category "${args.category ?? ''}".\n${usage}`);
+  if (!category) throw new Error(`--category is required.\n${usage}`);
   if (!isCostCenter(args.from) || !isCostCenter(args.to)) throw new Error(`--from and --to must be cost centers.\n${usage}`);
   if (args.from === args.to) throw new Error('--from and --to must be different cost centers.');
   if (!args.by) throw new Error(`--by is required (the admin doing the move, for the Activity log).\n${usage}`);
@@ -163,6 +163,8 @@ async function applyMoves(plans: Plan[], { from, to }: Pick<MoveArgs, 'from' | '
 async function main() {
   const args = readArgs(process.argv.slice(2));
   await connectDB();
+  // Checked once connected: typed-in categories are only known from the items that have them.
+  if (!(await categoryChoices()).includes(args.category)) throw new Error(`Unknown category "${args.category}".`);
 
   const admin = await User.findOne({ userId: String(args.by).toLowerCase(), role: 'admin', isActive: true }).lean();
   if (!admin) throw new Error(`--by: no active admin account with the ID "${args.by}".`);

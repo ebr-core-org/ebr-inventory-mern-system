@@ -70,9 +70,14 @@ describe('parseItemFields', () => {
     });
   });
 
+  it('accepts a category that was typed in, saved like the other text fields', () => {
+    expect(parseItemFields({ ...valid, category: '  car   care ' }).category).toBe('CAR CARE');
+  });
+
   it.each([
-    [{ category: 'WEAPONS' }, 'Select a category'],
-    [{ category: '' }, 'Select a category'],
+    [{ category: '' }, 'Select or type a category'],
+    [{ category: '   ' }, 'Select or type a category'],
+    [{ category: 'X'.repeat(61) }, 'Category must be 60 characters or fewer'],
     [{ code: '   ' }, 'Enter an item description'],
     [{ balanceForwarded: '2.5' }, 'Balance forwarded must be a whole number'],
     [{ lowStockThreshold: '-1' }, 'Low stock threshold must be a whole number of 0 or more'],

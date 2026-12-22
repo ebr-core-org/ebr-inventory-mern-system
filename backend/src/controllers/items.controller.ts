@@ -14,10 +14,11 @@ import HttpError from '../utils/httpError';
 import { today, parseDay, parseWholeNumber, parseObjectId, allWordsFilter, parsePage } from '../utils/parse';
 import { NO_BRAND, itemConditions, entryMatch, andFilter, itemSort, startOfToday } from '../utils/filters';
 import { findSimilarItems } from '../services/similarItems.service';
+import { categoryChoices, orderCategories } from '../services/categories.service';
 import { costCenterFileName, costCenterLabel, userCostCenters, type CostCenter } from '../config/costCenters';
 import { can } from '../config/permissions';
 
-const { DEFAULT_TYPES, DEFAULT_BRANDS, CATEGORIES, ACTIVE } = Item;
+const { DEFAULT_TYPES, DEFAULT_BRANDS, ACTIVE } = Item;
 const { BALANCE_FORWARDED, openingEntry } = Transaction;
 
 // What a request's query (or a batch's saved query) holds.
@@ -235,10 +236,10 @@ export async function listFacets(req: Request, res: Response) {
     }))
     .sort((a: { label: string }, b: { label: string }) => a.label.localeCompare(b.label));
 
-  // Every category is listed, even ones no item uses yet.
-  const categoryCounts = new Map(facets.categories.map((c: Counted) => [c.value, c.count]));
+  // Every default category is listed, even ones no item uses yet, and any other category items have.
+  const categoryCounts = new Map<string, number>(facets.categories.map((c: Counted) => [c.value, c.count]));
   res.json({
-    categories: CATEGORIES.map((value) => ({ value, count: categoryCounts.get(value) ?? 0 })),
+    categories: orderCategories(categoryCounts.keys()).map((value) => ({ value, count: categoryCounts.get(value) ?? 0 })),
     typeDesigns: facets.typeDesigns,
     // "No brand" first, so it's always shown above "Show all".
     brands: [{ value: NO_BRAND, label: 'No brand', count: facets.noBrand[0]?.count ?? 0 }, ...facets.brands],
@@ -255,9 +256,10 @@ export async function listFacets(req: Request, res: Response) {
   });
 }
 
-// GET /api/items/categories — Category choices for Add Item.
-export function listCategories(req: Request, res: Response) {
-  res.json({ categories: CATEGORIES });
+// GET /api/items/categories — Category choices for Add Item and Edit Item: the default categories and
+// every category already used in any cost center. Other categories can be typed in.
+export async function listCategories(req: Request, res: Response) {
+  res.json({ categories: await categoryChoices() });
 }
 
 // The fields Add Item and Edit Item accept.
@@ -268,7 +270,9 @@ export function parseItemFields(body: Record<string, any> = {}): ItemFields {
     brand: Item.normalizeBrand(body.brand),
     typeDesign: Item.normalize(body.typeDesign),
   };
-  if (!CATEGORIES.includes(fields.category)) throw new HttpError(400, 'Select a category');
+  // Any category: one that isn't listed yet is typed in, and offered for the next items.
+  if (!fields.category) throw new HttpError(400, 'Select or type a category');
+  if (fields.category.length > 60) throw new HttpError(400, 'Category must be 60 characters or fewer');
   if (!fields.code) throw new HttpError(400, 'Enter an item description');
   // Any whole number: a negative opening balance is allowed, as imports can bring them in.
   const balanceForwarded = body.balanceForwarded === '' || body.balanceForwarded == null ? 0 : Number(body.balanceForwarded);
@@ -555,7 +559,7 @@ async function markManyCorrect(req: Request, filter: Filter) {
 // exist, repeats within the file and invalid rows are skipped and reported back.
 export async function importItems(req: Request, res: Response) {
   if (!Buffer.isBuffer(req.body) || !req.body.length) throw new HttpError(400, 'Choose an Excel file to import');
-  const { rows, invalid, asOf } = await readSummaryReport(req.body);
+  const { rows, invalid, asOf } = await readSummaryReport(req.body, await categoryChoices());
 
   const existing = await Item.find({ costCenter: req.costCenter }).select('code brand typeDesign').lean<ItemRow[]>();
   const keys = new Set(existing.map(itemKey));
