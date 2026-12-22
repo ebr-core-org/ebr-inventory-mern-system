@@ -8,6 +8,12 @@ import { can } from '../config/permissions';
 
 export const AUTH_COOKIE = 'ebr_token';
 
+// False once the user has signed out since the token was issued (models/User.ts sessionVersion).
+// Tokens signed before sessions could be ended have no sv, and count as 0.
+export function sessionIsCurrent(payload: jwt.JwtPayload, user: { sessionVersion?: number | null }) {
+  return (payload.sv ?? 0) === (user.sessionVersion ?? 0);
+}
+
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
   const token = req.cookies?.[AUTH_COOKIE];
   if (!token) throw new HttpError(401, 'Not signed in');
@@ -22,6 +28,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
   const user = await User.findById(payload.sub);
   if (!user || !user.isActive) throw new HttpError(401, 'Not signed in');
+  if (!sessionIsCurrent(payload, user)) throw new HttpError(401, 'Session ended, please sign in again');
 
   req.user = user;
   next();
