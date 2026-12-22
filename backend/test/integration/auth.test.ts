@@ -10,6 +10,7 @@ const { PASSWORD, createUser, authCookie } = require('../helpers/factories') as 
 const User = require('../../src/models/User') as typeof import('../../src/models/User');
 const AuditLog = require('../../src/models/AuditLog') as typeof import('../../src/models/AuditLog');
 const { jwtSecret } = require('../../src/config/env') as typeof import('../../src/config/env');
+const { addClient } = require('../../src/services/events.service') as typeof import('../../src/services/events.service');
 
 beforeAll(() => db.connect(inject('mongoUri')));
 afterAll(() => db.disconnect());
@@ -177,6 +178,16 @@ describe('the session cookie', () => {
     expect(res.status).toBe(401);
   });
 
+  it('still accepts a cookie issued before sessions could be ended', async () => {
+    const user = await createUser();
+    // No sv claim, as every token signed before this change.
+    const token = jwt.sign({ sub: user.id, role: user.role }, jwtSecret, { expiresIn: '1h' });
+
+    const res = await request(app).get('/api/auth/me').set('Cookie', `ebr_token=${token}`);
+
+    expect(res.status).toBe(200);
+  });
+
   it('uses the role stored now, not the one in the cookie', async () => {
     const user = await createUser({ role: 'admin' });
     const cookie = authCookie(user); // says admin
@@ -194,6 +205,77 @@ describe('POST /api/auth/logout', () => {
     const res = await request(app).post('/api/auth/logout').set('Cookie', authCookie(user));
     expect(res.status).toBe(204);
     expect(res.headers['set-cookie'][0]).toMatch(/^ebr_token=;/);
+    expect(await AuditLog.countDocuments({ action: 'auth.logout' })).toBe(1);
+  });
+
+  it('ends the session on the server, so a copy of the cookie stops working', async () => {
+    await createUser({ userId: 'juan' });
+    const cookie = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookie);
+    const res = await request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    expect(res.status).toBe(401);
+    expect(res.body.message).toBe('Session ended, please sign in again');
+  });
+
+  it("ends the user's sessions on other computers too", async () => {
+    await createUser({ userId: 'juan' });
+    const here = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+    const there = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+
+    await request(app).post('/api/auth/logout').set('Cookie', here);
+    const res = await request(app).get('/api/auth/me').set('Cookie', there);
+
+    expect(res.status).toBe(401);
+  });
+
+  it("closes the user's open live-update streams", async () => {
+    const user = await createUser({ userId: 'juan' });
+    const cookie = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+    // A stand-in for an open /api/events response; only end is used.
+    const stream = { ended: false, end: () => (stream.ended = true) };
+    const remove = addClient(stream as never, { userId: user._id, role: user.role, costCenters: ['servitek'] });
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookie);
+    remove();
+
+    expect(stream.ended).toBe(true);
+  });
+
+  it('ends the sessions of an account saved before sessions could be ended', async () => {
+    const user = await createUser({ userId: 'juan' });
+    await User.collection.updateOne({ _id: user._id }, { $unset: { sessionVersion: '' } });
+    const cookie = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+
+    await request(app).post('/api/auth/logout').set('Cookie', cookie);
+    const res = await request(app).get('/api/auth/me').set('Cookie', cookie);
+
+    expect(res.status).toBe(401);
+  });
+
+  it('lets the user sign in again afterwards', async () => {
+    await createUser({ userId: 'juan' });
+    const old = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+    await request(app).post('/api/auth/logout').set('Cookie', old);
+
+    const fresh = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+    const res = await request(app).get('/api/auth/me').set('Cookie', fresh);
+
+    expect(res.status).toBe(200);
+  });
+
+  it("doesn't end newer sessions when signing out with one that has already ended", async () => {
+    await createUser({ userId: 'juan' });
+    const stale = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+    await request(app).post('/api/auth/logout').set('Cookie', stale);
+    const fresh = (await login('juan')).headers['set-cookie'][0].split(';')[0];
+
+    const out = await request(app).post('/api/auth/logout').set('Cookie', stale);
+    const res = await request(app).get('/api/auth/me').set('Cookie', fresh);
+
+    expect(out.status).toBe(204);
+    expect(res.status).toBe(200);
     expect(await AuditLog.countDocuments({ action: 'auth.logout' })).toBe(1);
   });
 
