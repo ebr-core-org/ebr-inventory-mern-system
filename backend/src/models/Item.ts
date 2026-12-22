@@ -39,8 +39,9 @@ const DEFAULT_BRANDS = [
   'MONSTA TIRE',
 ];
 
-// Item categories for Add Item. Items added before categories existed have ''.
-const CATEGORIES = [
+// Category choices offered in Add Item and Edit Item, with the categories already used in any cost
+// center. Other categories can still be typed in. Items added before categories existed have ''.
+const DEFAULT_CATEGORIES = [
   'TIRES',
   'MOTORCYCLE TIRES',
   'RECAP TIRES',
@@ -82,7 +83,7 @@ const itemSchema = new mongoose.Schema(
     // Permanent, human-readable ID such as ITM-00001, unique across all cost centers.
     // Set by services/itemId.service.js.
     itemId: { type: String },
-    category: { type: String, enum: ['', ...CATEGORIES], default: '' },
+    category: { type: String, default: '', maxlength: 60, set: normalize },
     code: { type: String, required: true, maxlength: 80, set: normalize },
     brand: { type: String, default: '', maxlength: 60, set: normalizeBrand },
     typeDesign: { type: String, default: '', maxlength: 60, set: normalize },
@@ -156,6 +157,6 @@ export = Object.assign(mongoose.model('Item', itemSchema), {
   DEFAULT_TYPES,
   DEFAULT_BRANDS,
   BRAND_ALIASES,
-  CATEGORIES,
+  DEFAULT_CATEGORIES,
   ACTIVE,
 });

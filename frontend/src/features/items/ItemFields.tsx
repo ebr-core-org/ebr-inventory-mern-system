@@ -5,11 +5,14 @@ import chevronIcon from '../../assets/icons/chevron-down.svg'
 import Icon from '../../components/ui/Icon'
 import type { ItemForm, ItemFormErrors } from './itemForm'
 
-// The select option that switches the Brand name field to typing.
-const TYPE_BRAND = '__type__'
+// The select option that switches the Category or Brand name field to typing.
+const TYPE_NEW = '__type__'
+
+// Categories and brands are saved uppercase with single spaces, so "car  care" picks CAR CARE.
+const asSaved = (value: string) => value.trim().replace(/\s+/g, ' ').toUpperCase()
 
 // The Category, Item description, Brand and Balance forwarded fields of Add Item and
-// Edit Item. Loads its own category and brand choices. codeHint shows under Item description.
+// Edit Item. Loads its own category and brand choices; both can also be typed in. codeHint shows under Item description.
 interface ItemFieldsProps {
   form: ItemForm
   errors: ItemFormErrors
@@ -23,7 +26,9 @@ interface ItemFieldsProps {
 export default function ItemFields({ form, errors, onChange, categoryRef, codeRef, balanceHint, codeHint }: ItemFieldsProps) {
   const categoryId = useId()
   const brandId = useId()
-  const [categories, setCategories] = useState<string[]>([])
+  const [categories, setCategories] = useState<string[] | null>(null) // null while loading
+  const [isTypingCategory, setIsTypingCategory] = useState(false)
+  const categoryInputRef = useRef<HTMLInputElement>(null)
   const [brands, setBrands] = useState<string[] | null>(null) // null while loading
   const [isTypingBrand, setIsTypingBrand] = useState(false)
   const brandInputRef = useRef<HTMLInputElement>(null)
@@ -37,14 +42,30 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
       .catch(() => setBrands([]))
   }, [])
 
-  // Brands are saved uppercase, so "gulf" picks GULF.
-  const brandValue = form.brand.trim().toUpperCase()
+  const categoryValue = asSaved(form.category)
+  const isListedCategory = !categories || !categoryValue || categories.includes(categoryValue)
+  // A category that isn't in the list (typed before) shows in the text box.
+  const showCategoryInput = isTypingCategory || !isListedCategory
+
+  function handleCategorySelect(value: string) {
+    if (value === TYPE_NEW) {
+      setIsTypingCategory(true)
+      onChange('category', '')
+      // After the text box renders.
+      setTimeout(() => categoryInputRef.current?.focus())
+      return
+    }
+    setIsTypingCategory(false)
+    onChange('category', value)
+  }
+
+  const brandValue = asSaved(form.brand)
   const isListedBrand = !brands || !brandValue || brands.includes(brandValue)
   // A brand that isn't in the list (typed before, or from an import) shows in the text box.
   const showBrandInput = isTypingBrand || !isListedBrand
 
   function handleBrandSelect(value: string) {
-    if (value === TYPE_BRAND) {
+    if (value === TYPE_NEW) {
       setIsTypingBrand(true)
       onChange('brand', '')
       // After the text box renders.
@@ -70,19 +91,20 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
             required
             aria-invalid={!!errors.category}
             aria-describedby={errors.category ? `${categoryId}-error` : undefined}
-            value={form.category}
-            onChange={(e) => onChange('category', e.target.value)}
+            value={showCategoryInput ? TYPE_NEW : categoryValue}
+            onChange={(e) => handleCategorySelect(e.target.value)}
           >
             <option value="" disabled>
               Select category
             </option>
             {/* Keeps an item's current category selectable while the list loads. */}
-            {form.category && !categories.includes(form.category) && <option value={form.category}>{form.category}</option>}
-            {categories.map((category) => (
+            {!categories && categoryValue && <option value={categoryValue}>{categoryValue}</option>}
+            {categories?.map((category) => (
               <option key={category} value={category}>
                 {category}
               </option>
             ))}
+            <option value={TYPE_NEW}>Other – type a category…</option>
           </select>
           <div className="field-adornment field-adornment-icon" aria-hidden="true">
             <Icon src={chevronIcon} size={20} />
@@ -94,6 +116,20 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
           </p>
         )}
       </div>
+
+      {showCategoryInput && (
+        <TextField
+          ref={categoryInputRef}
+          label="New category"
+          required
+          placeholder="e.g. CAR CARE"
+          autoComplete="off"
+          maxLength={60}
+          value={form.category}
+          onChange={(e) => onChange('category', e.target.value)}
+          hint="Saved in capital letters; it's added to the list for the next items in every warehouse."
+        />
+      )}
 
       <TextField
         ref={codeRef}
@@ -115,7 +151,7 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
           <select
             id={brandId}
             className="field-input field-select"
-            value={showBrandInput ? TYPE_BRAND : brandValue}
+            value={showBrandInput ? TYPE_NEW : brandValue}
             onChange={(e) => handleBrandSelect(e.target.value)}
           >
             <option value="">No brand</option>
@@ -126,7 +162,7 @@ export default function ItemFields({ form, errors, onChange, categoryRef, codeRe
                 {brand}
               </option>
             ))}
-            <option value={TYPE_BRAND}>Other – type a brand name…</option>
+            <option value={TYPE_NEW}>Other – type a brand name…</option>
           </select>
           <div className="field-adornment field-adornment-icon" aria-hidden="true">
             <Icon src={chevronIcon} size={20} />
