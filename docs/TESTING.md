@@ -107,6 +107,16 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
 - The CSP is **report-only** for now (`CSP_REPORT_ONLY` in `security.ts`): browsers report what it would block to Sentry but block nothing. After 2 weeks without unexpected reports, it's switched to blocking (see the milestone checklist).
 - HSTS (always use HTTPS) and `upgrade-insecure-requests` are only sent when `NODE_ENV=production`, because Safari applies them to `http://localhost`.
 
+## API docs
+
+The API docs (Swagger) list every endpoint: who can call it, what to send, and sample JSON for each answer. They exist in **development only**; the live site answers 404.
+
+- **Open them:** run the backend and the frontend, sign in, then go to http://localhost:5173/api/docs.
+- **"Try it out" works for `GET` only**, because development uses the shared staging database. The setting is `supportedSubmitMethods` in `backend/src/docs/mount.ts`.
+- **Added or changed an endpoint? Update its docs in the same PR.** Each route file has its own docs file, e.g. `routes/items.routes.ts` → `docs/items.docs.ts`. Response fields used in several places are in `docs/schemas.ts`, and the made-up sample data is in `docs/samples.ts`. Never put real customers, users or stock there.
+- `backend/test/unit/docs.test.ts` fails when a route has no docs, or when a sample doesn't match its documented fields.
+- `backend/test/integration/docs-responses.test.ts` calls the real API and fails when a response has a field the docs don't mention, or lacks one they promise. Add a call there for each new endpoint. Nothing checks descriptions, request bodies or error messages, so read those over yourself.
+
 ## TypeScript
 
 The code is TypeScript: the app, its tests and `backend/scripts/`. The only JavaScript left is the tool configs (`frontend/vite.config.js`, `vitest.config.js`, `eslint.config.js` and `backend/vitest.config.mjs`). Neither package allows `.js` files any more (no `allowJs`), so new code is `.ts`/`.tsx`.
