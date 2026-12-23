@@ -4,7 +4,7 @@
  * Figma name in brackets where ours differs.
  *
  * Themes: these :root values are the light theme. The dark theme overrides only the colour tokens,
- * in the [data-theme="dark"] block below. ThemeProvider (and the inline script in index.html,
+ * in the [data-theme="dark"] block below. ThemeProvider (and public/theme-init.js, loaded by index.html
  * before first paint) sets data-theme on <html>.
  */
 :root {

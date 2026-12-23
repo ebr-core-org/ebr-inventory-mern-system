@@ -99,6 +99,14 @@ For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the
   - backend: type check, all tests with coverage
   - frontend: lint, type check, tests, build
 
+## Security headers
+
+- `backend/src/config/security.ts` (Helmet) sets the security headers on every response, including a Content-Security-Policy (CSP): the list of places the page may load scripts, styles, fonts and images from, and send data to. `backend/test/integration/security-headers.test.ts` checks them.
+- **Adding an outside service** (a CDN, analytics, another font or API)? Add its address to the CSP in the same PR, or browsers will refuse it.
+- **Check CSP changes on the built app**, not `npm run dev` in `frontend/`: the Vite dev server doesn't send these headers. Run `npm run build` in `frontend/`, start the backend, open its port (http://localhost:5000) with DevTools open, and look for CSP messages in the Console.
+- The CSP is **report-only** for now (`CSP_REPORT_ONLY` in `security.ts`): browsers report what it would block to Sentry but block nothing. After 2 weeks without unexpected reports, it's switched to blocking (see the milestone checklist).
+- HSTS (always use HTTPS) and `upgrade-insecure-requests` are only sent when `NODE_ENV=production`, because Safari applies them to `http://localhost`.
+
 ## TypeScript
 
 The code is TypeScript: the app, its tests and `backend/scripts/`. The only JavaScript left is the tool configs (`frontend/vite.config.js`, `vitest.config.js`, `eslint.config.js` and `backend/vitest.config.mjs`). Neither package allows `.js` files any more (no `allowJs`), so new code is `.ts`/`.tsx`.
