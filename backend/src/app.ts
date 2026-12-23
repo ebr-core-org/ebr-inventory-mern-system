@@ -18,6 +18,7 @@ import receivingRoutes from './routes/receiving.routes';
 import transferRoutes from './routes/transfers.routes';
 import reportRoutes from './routes/reports.routes';
 import dashboardRoutes from './routes/dashboard.routes';
+import { mountDocs } from './docs/mount';
 import { notFound, errorHandler } from './middleware/error';
 
 const app = express();
@@ -60,6 +61,9 @@ app.use('/api/receiving-reports', receivingRoutes);
 app.use('/api/transfers', transferRoutes);
 app.use('/api/reports', reportRoutes);
 app.use('/api/dashboard', dashboardRoutes);
+
+// The API docs (Swagger) at /api/docs. Development only.
+mountDocs(app, nodeEnv);
 
 // Serve the built frontend (npm run build in frontend/) so one port hosts the whole app.
 // Any non-API path gets index.html and React Router takes it from there.
