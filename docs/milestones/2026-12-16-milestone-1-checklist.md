@@ -121,6 +121,7 @@ For details on each feature, see [2026-12-16-milestone-1.md](2026-12-16-mileston
 - [x] User login block attempt issue
 - [x] End sessions on the server at sign-out (signing out ends the user's sessions on every computer)
 - [x] Security headers (Helmet; the CSP is report-only for now)
+- [] Swagger API documentation
 - [ ] Turn on CSP blocking: 2 weeks after the security-headers release, if Sentry shows no unexpected CSP reports (set `CSP_REPORT_ONLY` to `false` in `backend/src/config/security.ts`)
 - [x] Trust proxy setting for per-IP login limits (PR #94; after release, check the live Activity log shows real IPs)
 - [ ] Fixed JWT signing algorithm and secret strength check
