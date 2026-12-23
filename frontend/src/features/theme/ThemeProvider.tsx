@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from 'react'
 import { ThemeContext, type Theme, type ThemeValue } from './ThemeContext'
 
-// The last choice, per PC. index.html reads the same key before first paint, so keep them in sync.
+// The last choice, per PC. public/theme-init.js reads the same key before first paint, so keep them in sync.
 const STORAGE_KEY = 'ebr.theme'
 const THEMES: Theme[] = ['light', 'dark']
 const DARK_QUERY = '(prefers-color-scheme: dark)'
