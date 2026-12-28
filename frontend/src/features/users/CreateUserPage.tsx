@@ -43,7 +43,7 @@ function validate(form: UserForm): FormErrors {
   if (!form.password) errors.password = 'Enter a password'
   else if (form.password.length < 8) errors.password = 'Password must be at least 8 characters'
   if (form.confirmPassword !== form.password) errors.confirmPassword = 'Passwords do not match'
-  if (form.role !== 'admin' && !form.costCenters.length) errors.costCenters = 'Pick at least one cost center'
+  if (form.role !== 'admin' && !form.costCenters.length) errors.costCenters = 'Pick at least one warehouse'
   return errors
 }
 
@@ -181,7 +181,7 @@ export default function CreateUserPage() {
         )}
 
         {isAdminRole ? (
-          <p className="field-hint">Admins can switch between every cost center.</p>
+          <p className="field-hint">Admins can switch between every warehouse.</p>
         ) : (
           <CostCenterChecklist
             value={form.costCenters}

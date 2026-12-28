@@ -5,7 +5,7 @@ import { useCostCenter } from '../../features/costCenter/useCostCenter'
 import { usePendingReservations } from '../../hooks/usePendingReservations'
 import { viewPath } from '../../utils/rememberedViews'
 import { REPORT_PERMISSIONS, TRANSACTION_VIEW_PERMISSIONS, canAny } from '../../utils/permissions'
-import { COST_CENTERS, COST_CENTER_MARKS, costCenterLabel } from '../../utils/costCenters'
+import { COST_CENTERS, COST_CENTER_MARKS, WAREHOUSE_GROUPS, costCenterLabel } from '../../utils/costCenters'
 import chevronIcon from '../../assets/icons/chevron-right-sm.svg'
 import checkIcon from '../../assets/icons/check.svg'
 import Icon from '../ui/Icon'
@@ -169,8 +169,9 @@ export default function Sidebar({ isOpen = false, onClose }: { isOpen?: boolean;
   )
 }
 
-// The cost center choices, in a card beside the sidebar. Arrow keys move between them,
-// Escape closes it, and pressing outside it (except on its trigger) closes it too.
+// The warehouse choices under their cost centers (WAREHOUSE_GROUPS), in a card beside the sidebar.
+// A cost center's heading shows or hides its warehouses. Arrow keys move between headings and
+// warehouses, Escape closes the card, and pressing outside it (except on its trigger) closes it too.
 interface CostCenterCardProps {
   id: string
   value: CostCenter | null
@@ -183,8 +184,21 @@ interface CostCenterCardProps {
 function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }: CostCenterCardProps) {
   const cardRef = useRef<HTMLDivElement>(null)
   const titleId = useId()
+  // Only the cost centers with a warehouse the user may pick.
+  const groups = WAREHOUSE_GROUPS.map(({ label, warehouses }) => ({
+    label,
+    options: options.filter((c) => warehouses.includes(c.value)),
+  })).filter((group) => group.options.length)
+  // The labels of the expanded ones. The card starts over each time it opens.
+  const [expanded, setExpanded] = useState(() =>
+    groups.filter((group) => group.options.some((c) => c.value === value)).map((group) => group.label),
+  )
 
-  // Start on the current cost center.
+  function toggleGroup(label: string) {
+    setExpanded((labels) => (labels.includes(label) ? labels.filter((l) => l !== label) : [...labels, label]))
+  }
+
+  // Start on the current warehouse.
   useEffect(() => {
     cardRef.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus()
   }, [])
@@ -212,10 +226,10 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }: C
     }
     if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
     event.preventDefault()
-    const options = [...cardRef.current!.querySelectorAll<HTMLElement>('[role="menuitemradio"]')]
-    const index = options.indexOf(document.activeElement as HTMLElement)
-    const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
-    options[next].focus()
+    const items = [...cardRef.current!.querySelectorAll<HTMLElement>('[role="menuitem"], [role="menuitemradio"]')]
+    const index = items.indexOf(document.activeElement as HTMLElement)
+    const next = (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length
+    items[next].focus()
   }
 
   return (
@@ -227,22 +241,40 @@ function CostCenterCard({ id, value, options, triggerRef, onSelect, onClose }: C
         <p className="cost-center-card-hint">Pages show this warehouse's items and transactions.</p>
       </div>
       <div role="menu" aria-labelledby={titleId}>
-        {options.map((c) => (
-          <button
-            key={c.value}
-            type="button"
-            role="menuitemradio"
-            aria-checked={c.value === value}
-            className="cost-center-option"
-            onClick={() => (c.value === value ? onClose({ returnFocus: true }) : onSelect(c.value))}
-          >
-            <span className="cost-center-option-mark" aria-hidden="true">
-              {COST_CENTER_MARKS[c.value]}
-            </span>
-            <span className="cost-center-option-label">{c.label}</span>
-            {c.value === value && <Icon src={checkIcon} tone="success" size={16} />}
-          </button>
-        ))}
+        {groups.map((group) => {
+          const isExpanded = expanded.includes(group.label)
+          return (
+            <div key={group.label} role="group" aria-label={group.label}>
+              <button
+                type="button"
+                role="menuitem"
+                aria-expanded={isExpanded}
+                className="cost-center-group"
+                onClick={() => toggleGroup(group.label)}
+              >
+                <span className="cost-center-option-label">{group.label}</span>
+                <Icon src={chevronIcon} size={16} className="cost-center-group-chevron" />
+              </button>
+              {isExpanded &&
+                group.options.map((c) => (
+                  <button
+                    key={c.value}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={c.value === value}
+                    className="cost-center-option"
+                    onClick={() => (c.value === value ? onClose({ returnFocus: true }) : onSelect(c.value))}
+                  >
+                    <span className="cost-center-option-mark" aria-hidden="true">
+                      {COST_CENTER_MARKS[c.value]}
+                    </span>
+                    <span className="cost-center-option-label">{c.label}</span>
+                    {c.value === value && <Icon src={checkIcon} tone="success" size={16} />}
+                  </button>
+                ))}
+            </div>
+          )
+        })}
       </div>
     </div>
   )

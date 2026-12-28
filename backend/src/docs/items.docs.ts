@@ -238,7 +238,7 @@ Archived items are included, because adding one again is refused. Fewer than 3 l
       responses: { 200: oneItem('The item.') },
       errors: {
         400: { 'Not an item ID': 'Enter an item ID like ITM-00012' },
-        404: { 'Not in this cost center': 'No item has the ID ITM-00012 in this cost center' },
+        404: { 'Not in this cost center': 'No item has the ID ITM-00012 in this warehouse' },
         409: { Archived: 'ITM-00012 is archived. Restore it on the Items page first.' },
       },
     }),

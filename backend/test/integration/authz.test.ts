@@ -46,14 +46,14 @@ describe('which cost center a request works on', () => {
     const user = await createUser({ permissions: ['viewItems'], costCenters: ['servitek'] });
     const res = await listItems(user, 'carlota');
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You don't have access to that cost center");
+    expect(res.body.message).toBe("You don't have access to that warehouse");
   });
 
   it('refuses a user with no cost center at all', async () => {
     const user = await createUser({ permissions: ['viewItems'], costCenters: [] });
     const res = await listItems(user);
     expect(res.status).toBe(403);
-    expect(res.body.message).toMatch(/no cost center/);
+    expect(res.body.message).toMatch(/no warehouse/);
   });
 
   it('still honours the single cost center of accounts saved before multiple were allowed', async () => {
@@ -71,7 +71,7 @@ describe('which cost center a request works on', () => {
     const admin = await createUser({ role: 'admin', costCenters: undefined });
     const res = await listItems(admin, 'mars');
     expect(res.status).toBe(400);
-    expect(res.body.message).toBe('Unknown cost center: mars');
+    expect(res.body.message).toBe('Unknown warehouse: mars');
   });
 });
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // 'mars' stands for a value that isn't a cost center (old or mistyped data).
 import type { CostCenter } from '../api/types'
-import { COST_CENTERS, COST_CENTER_MARKS, costCenterLabel, isCostCenter, userCostCenters } from './costCenters'
+import { COST_CENTERS, COST_CENTER_MARKS, WAREHOUSE_GROUPS, costCenterLabel, isCostCenter, userCostCenters } from './costCenters'
 
 describe('cost centers', () => {
   it('knows the seven cost centers and their labels', () => {
@@ -24,6 +24,21 @@ describe('cost centers', () => {
     const marks = COST_CENTERS.map((c) => COST_CENTER_MARKS[c.value])
     expect(new Set(marks).size).toBe(COST_CENTERS.length)
     for (const mark of marks) expect(mark).toMatch(/^[A-Z][A-Z0-9]$/)
+  })
+})
+
+describe('warehouse groups', () => {
+  it('put the warehouses under Servitek and Tyrepro', () => {
+    expect(WAREHOUSE_GROUPS).toEqual([
+      { label: 'Servitek', warehouses: ['warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota', 'ryan-peddling'] },
+      { label: 'Tyrepro', warehouses: ['tyrepro'] },
+    ])
+  })
+
+  // One in no group would be missing from the sidebar's card.
+  it('hold every warehouse exactly once', () => {
+    const grouped = WAREHOUSE_GROUPS.flatMap((group) => group.warehouses)
+    expect([...grouped].sort()).toEqual(COST_CENTERS.map((c) => c.value).sort())
   })
 })
 

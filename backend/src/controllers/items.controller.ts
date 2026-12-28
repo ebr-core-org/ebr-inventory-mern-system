@@ -158,7 +158,7 @@ export async function findByItemId(req: Request, res: Response) {
   const itemId = parseItemId(req.params.itemId);
   if (!itemId) throw new HttpError(400, 'Enter an item ID like ITM-00012');
   const item = await Item.findOne({ costCenter: req.costCenter, itemId }).select(ITEM_FIELDS).lean<ItemRow>();
-  if (!item) throw new HttpError(404, `No item has the ID ${itemId} in this cost center`);
+  if (!item) throw new HttpError(404, `No item has the ID ${itemId} in this warehouse`);
   if (item.archivedAt) throw new HttpError(409, `${itemId} is archived. Restore it on the Items page first.`);
   res.json({ item });
 }

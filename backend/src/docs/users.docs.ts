@@ -10,7 +10,7 @@ const badId = { 'Not a valid ID': 'User is not valid' };
 const badLists = {
   'Unknown permission': 'Unknown permission: flyPlanes',
   'No cost center, or an unknown one':
-    'Pick at least one cost center: Warehouse #1, Servitek (#2 - #7), Repair shop, Accessory shop, Carlota, Ryan Peddling, Tyrepro',
+    'Pick at least one warehouse: Warehouse #1, Servitek (#2 - #7), Repair shop, Accessory shop, Carlota, Ryan Peddling, Tyrepro',
 };
 
 export const usersPaths: Paths = {
@@ -117,7 +117,7 @@ Send only what changes. It applies from the user's next request, so they don't n
         },
         404: { 'No such user': 'User not found' },
         409: {
-          'Cost centers for an admin': 'Admins switch between every cost center, so they have none to set.',
+          'Cost centers for an admin': 'Admins switch between every warehouse, so they have none to set.',
           'Permissions for an admin': 'Admins can do everything, so they have no permissions to set.',
           'Disabling yourself': "You can't disable your own account.",
         },
