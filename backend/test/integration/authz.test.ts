@@ -93,7 +93,7 @@ describe('permissions', () => {
   });
 
   it('shows the balance to everyone but transaction details only with viewItemStock', async () => {
-    await Item.updateMany({}, { transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date() });
+    await Item.updateMany({}, { transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date(), lastTransactionAt: new Date() });
     const plain = await createUser({ permissions: ['viewItems'] });
     const stock = await createUser({ permissions: ['viewItems', 'viewItemStock'] });
 
@@ -101,7 +101,7 @@ describe('permissions', () => {
     const [withStock] = (await listItems(stock)).body.items;
 
     expect(withoutStock).toHaveProperty('balance', 0);
-    for (const field of ['transactionCount', 'lastTransactionDate', 'lastTransactionType', 'balanceForwarded']) {
+    for (const field of ['transactionCount', 'lastTransactionDate', 'lastTransactionType', 'lastTransactionAt', 'balanceForwarded']) {
       expect(withoutStock).not.toHaveProperty(field);
       expect(withStock).toHaveProperty(field);
     }
@@ -168,7 +168,7 @@ describe('the sales role', () => {
   }
 
   it('sees items and their balances, without transaction details', async () => {
-    await Item.updateMany({}, { balance: 7, transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date() });
+    await Item.updateMany({}, { balance: 7, transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date(), lastTransactionAt: new Date() });
     const sales = await createSales();
     expect([...sales!.permissions!]).toEqual(['viewItems']);
 
@@ -176,7 +176,7 @@ describe('the sales role', () => {
     expect(res.status).toBe(200);
     expect(codes(res)).toEqual(['SERVITEK ITEM']);
     expect(res.body.items[0].balance).toBe(7);
-    for (const field of ['transactionCount', 'lastTransactionDate', 'lastTransactionType']) {
+    for (const field of ['transactionCount', 'lastTransactionDate', 'lastTransactionType', 'lastTransactionAt']) {
       expect(res.body.items[0]).not.toHaveProperty(field);
     }
   });

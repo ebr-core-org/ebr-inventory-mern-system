@@ -18,6 +18,12 @@ export function formatTime(value: string | number | Date): string {
   return timeFormat.format(new Date(value))
 }
 
+// An entry's calendar day with the time it was saved: "12/28/2026 · 3:42 PM". The time is the
+// saved time even when the entry is back-dated. Only the date when the time isn't known.
+export function formatDateWithTime(date: string | null | undefined, savedAt: string | null | undefined): string {
+  return date && savedAt ? `${formatDate(date)} · ${formatTime(savedAt)}` : formatDate(date)
+}
+
 // Whether an account is locked out by wrong passwords now (User.lockedUntil).
 export const isLockedNow = (lockedUntil: string | null | undefined): boolean =>
   Boolean(lockedUntil && new Date(lockedUntil).getTime() > Date.now())

@@ -79,7 +79,7 @@ One page of the cost center's items. All filters work together.
 
 **What comes back depends on the user:**
 - With \`viewItemStock\`: every field.
-- Without it: no \`transactionCount\`, \`lastTransactionDate\`, \`lastTransactionType\` or \`archivedAt\`, and the \`stock\` and \`transacted\` filters are ignored.
+- Without it: no \`transactionCount\`, \`lastTransactionDate\`, \`lastTransactionAt\`, \`lastTransactionType\` or \`archivedAt\`, and the \`stock\` and \`transacted\` filters are ignored.
 - \`balanceForwarded\` also comes with \`editItems\`, because Edit Item has to send it back.`,
       params: [...pageFilters, query('archived', '`1` lists the archived items instead of the active ones.', oneOf(['1'])), ...pageQueries(25, 100)],
       responses: {

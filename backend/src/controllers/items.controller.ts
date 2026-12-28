@@ -54,7 +54,7 @@ interface ItemFields {
 // but nothing about its transactions (no last transaction date or type, no count).
 const BASIC_ITEM_FIELDS = 'itemId category code brand typeDesign balance balanceCheck lowStockThreshold';
 const ITEM_FIELDS =
-  'itemId category code brand typeDesign balance balanceForwarded transactionCount lastTransactionDate lastTransactionType archivedAt balanceCheck lowStockThreshold';
+  'itemId category code brand typeDesign balance balanceForwarded transactionCount lastTransactionDate lastTransactionAt lastTransactionType archivedAt balanceCheck lowStockThreshold';
 
 // GET /api/items?search=&stock=&checked=&transacted=&category=&typeDesign=&brand=&archived=&sort=&page=&limit=
 // Every item in the cost center, by item ID or ?sort= (see utils/filters.js itemSort) (Items page). See utils/filters.js for the filters.
@@ -584,6 +584,8 @@ export async function importItems(req: Request, res: Response) {
     ? // Math.min / Math.max read the Dates as numbers.
       { from: new Date(Math.min(...(withBalance as unknown as number[]))), to: new Date(Math.max(...(withBalance as unknown as number[]))) }
     : null;
+  // One time for each opening entry and its item's lastTransactionAt, so they match.
+  const savedAt = new Date();
   let importId: mongoose.Types.ObjectId | null = null;
   await mongoose.connection.transaction(async (session) => {
     const itemIds = await nextItemIds(toAdd.length, session);
@@ -600,6 +602,7 @@ export async function importItems(req: Request, res: Response) {
         balance: row.balance,
         transactionCount: row.balance !== 0 ? 1 : 0,
         lastTransactionDate: row.balance !== 0 ? dateOf(row) : undefined,
+        lastTransactionAt: row.balance !== 0 ? savedAt : undefined,
         lastTransactionType: row.balance !== 0 ? openingEntry(row.balance).type : undefined,
         createdBy: req.user!._id,
       })),
@@ -618,6 +621,7 @@ export async function importItems(req: Request, res: Response) {
           isBalanceForwarded: true,
           endingBalance: item.balanceForwarded,
           createdBy: req.user!._id,
+          createdAt: savedAt,
         })),
       { session },
     );

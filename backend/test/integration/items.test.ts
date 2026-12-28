@@ -320,6 +320,7 @@ describe('POST /api/items/import', () => {
       expect(imported.transactionCount, imported.code).toBe(recalculated.transactionCount);
       expect(imported.lastTransactionDate ?? null, imported.code).toEqual(recalculated.lastTransactionDate);
       expect(imported.lastTransactionType ?? null, imported.code).toBe(recalculated.lastTransactionType);
+      expect(imported.lastTransactionAt ?? null, imported.code).toEqual(recalculated.lastTransactionAt);
       expect(after.map((e) => e.endingBalance), imported.code).toEqual(entries.map((e) => e.endingBalance));
     }
   });

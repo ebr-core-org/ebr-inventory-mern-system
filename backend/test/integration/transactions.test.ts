@@ -145,6 +145,17 @@ describe('reservations', () => {
     expect(await balance()).toBe(7);
   });
 
+  it("makes the time it was confirmed out the item's last transaction time", async () => {
+    const reserve = await add('RESERVE', 1);
+    expect((await Item.findById(item._id))!.lastTransactionAt).toEqual(new Date(reserve.createdAt));
+
+    vi.setSystemTime(new Date('2026-11-28T15:42:00+08:00'));
+    const res = await as(clerk).post(`/api/transactions/${reserve._id}/release`, {});
+
+    expect(res.body.item.lastTransactionAt).toBe(res.body.transaction.releasedAt);
+    expect(res.body.item.lastTransactionAt).toBe('2026-11-28T07:42:00.000Z');
+  });
+
   it('confirms out today when no date is given', async () => {
     const reserve = await add('RESERVE', 1);
     const res = await as(clerk).post(`/api/transactions/${reserve._id}/release`, {});

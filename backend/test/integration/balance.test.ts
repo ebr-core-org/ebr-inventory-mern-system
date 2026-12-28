@@ -134,6 +134,40 @@ describe('recalculateItem', () => {
     expect(updated!.transactionCount).toBe(0);
     expect(updated!.lastTransactionDate).toBeNull();
     expect(updated!.lastTransactionType).toBeNull();
+    expect(updated!.lastTransactionAt).toBeNull();
+  });
+
+  describe('lastTransactionAt', () => {
+    const at = (time: string) => new Date(`2026-11-28T${time}:00.000Z`);
+
+    it('is when the latest entry by date was saved, not the entry saved last', async () => {
+      await ledger(item, [
+        { date: '2026-11-05', type: 'IN', quantity: 4, createdAt: at('01:00') },
+        { date: '2026-11-03', type: 'IN', quantity: 1, createdAt: at('02:00') }, // back-dated
+      ]);
+
+      const updated = await recalculateItem(item._id);
+
+      expect(updated!.lastTransactionDate).toEqual(day('2026-11-05'));
+      expect(updated!.lastTransactionAt).toEqual(at('01:00'));
+    });
+
+    it('on a date tie, is when the entry entered last was saved', async () => {
+      await ledger(item, [
+        { date: '2026-11-05', type: 'IN', quantity: 4, createdAt: at('01:00') },
+        { date: '2026-11-05', type: 'OUT', quantity: 1, createdAt: at('02:00') },
+      ]);
+
+      expect((await recalculateItem(item._id))!.lastTransactionAt).toEqual(at('02:00'));
+    });
+
+    it('is when a reservation was confirmed out, not when it was reserved', async () => {
+      await ledger(item, [
+        { date: '2026-11-05', type: 'OUT', quantity: 1, createdAt: at('01:00'), releasedAt: at('07:42') },
+      ]);
+
+      expect((await recalculateItem(item._id))!.lastTransactionAt).toEqual(at('07:42'));
+    });
   });
 });
 

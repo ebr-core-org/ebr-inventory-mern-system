@@ -106,6 +106,9 @@ const itemSchema = new mongoose.Schema(
     balance: { type: Number, default: 0 },
     transactionCount: { type: Number, default: 0 },
     lastTransactionDate: Date,
+    // When that entry was saved (a reservation confirmed out: when it was confirmed). lastTransactionDate
+    // is only a calendar day, so this is where the time shown beside it comes from.
+    lastTransactionAt: Date,
     lastTransactionType: { type: String, enum: ['IN', 'OUT', 'RESERVE', 'ADJUST'] },
 
     // Set when an admin marks the balance as correct (it matched the actual count) on day `on` at `at`.

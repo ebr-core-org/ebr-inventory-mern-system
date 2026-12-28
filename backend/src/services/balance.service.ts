@@ -42,6 +42,15 @@ export function walkLedger(entries: LedgerStepEntry[]): { balance: number; reser
   return { balance, reserved, steps };
 }
 
+// The latest entry by date (ties: the one entered last) of entries in ledger order, or null.
+export const latestEntry = <T extends { date: Date }>(entries: T[]): T | null =>
+  entries.reduce<T | null>((latest, entry) => (!latest || entry.date >= latest.date ? entry : latest), null);
+
+// When an entry was saved, for Item.lastTransactionAt. A reservation confirmed out is dated the day
+// it left, so its time is when it was confirmed, not when it was reserved.
+export const savedTime = (entry: { createdAt?: Date | null; releasedAt?: Date | null } | null): Date | null =>
+  entry?.releasedAt ?? entry?.createdAt ?? null;
+
 // Walks an item's ledger in order and rewrites every entry's ending balance (and each count's
 // change), then refreshes the item's balance and last-transaction fields. Running the whole
 // ledger (instead of "previous balance ± quantity") keeps back-dated entries correct.
@@ -52,7 +61,7 @@ export function walkLedger(entries: LedgerStepEntry[]): { balance: number; reser
 export async function recalculateItem(itemId: mongoose.Types.ObjectId | string, session?: mongoose.ClientSession | null) {
   const entries = await Transaction.find({ item: itemId })
     .sort(LEDGER_ORDER)
-    .select('date type quantity countedQuantity adjustment endingBalance')
+    .select('date type quantity countedQuantity adjustment endingBalance createdAt releasedAt')
     .session(session as mongoose.ClientSession | null)
     .lean();
 
@@ -71,11 +80,7 @@ export async function recalculateItem(itemId: mongoose.Types.ObjectId | string, 
   });
   if (updates.length) await Transaction.bulkWrite(updates, { session: session as mongoose.ClientSession | undefined });
 
-  // The latest entry by date (ties: the one entered last).
-  const last = entries.reduce<(typeof entries)[number] | null>(
-    (latest, entry) => (!latest || entry.date >= latest.date ? entry : latest),
-    null,
-  );
+  const last = latestEntry(entries);
 
   return Item.findByIdAndUpdate(
     itemId,
@@ -83,6 +88,7 @@ export async function recalculateItem(itemId: mongoose.Types.ObjectId | string, 
       balance,
       transactionCount: entries.length,
       lastTransactionDate: last?.date ?? null,
+      lastTransactionAt: savedTime(last),
       lastTransactionType: last?.type ?? null,
     },
     { returnDocument: 'after', session },
