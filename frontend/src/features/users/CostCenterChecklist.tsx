@@ -22,7 +22,7 @@ export default function CostCenterChecklist({ value, onChange, error }: CostCent
   return (
     <div className={`field ${error ? 'has-error' : ''}`} role="group" aria-labelledby={labelId} aria-describedby={helpId}>
       <span id={labelId} className="field-label">
-        Cost centers
+        Warehouses
         <span className="field-required"> *</span>
       </span>
       <div className="permission-list">
@@ -35,7 +35,7 @@ export default function CostCenterChecklist({ value, onChange, error }: CostCent
       </div>
       <p id={helpId} className={error ? 'field-error' : 'field-hint'}>
         {error ||
-          "They'll only see these cost centers' items, transactions and reports. With two or more they can switch between them and make stock transfers."}
+          "They'll only see these warehouses' items, transactions and reports. With two or more they can switch between them and make stock transfers."}
       </p>
     </div>
   )

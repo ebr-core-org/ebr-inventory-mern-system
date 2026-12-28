@@ -136,8 +136,8 @@ const COST_CENTER = { $ref: '#/components/parameters/CostCenter' };
 export function endpoint({ tag, id: operationId, summary, who, costCenter, about, params = [], body, responses, errors = {} }: Endpoint): Schema {
   const all: Record<number, Record<string, string>> = { ...errors };
   if (costCenter) {
-    all[400] = { ...all[400], 'Unknown cost center (admins)': 'Unknown cost center: mars' };
-    all[403] = { ...all[403], "Someone else's cost center": "You don't have access to that cost center" };
+    all[400] = { ...all[400], 'Unknown cost center (admins)': 'Unknown warehouse: mars' };
+    all[403] = { ...all[403], "Someone else's cost center": "You don't have access to that warehouse" };
   }
   // "Anyone signed in" needs no permission, so it can't be refused for one.
   if (who && !who.startsWith('Anyone')) all[403] = { 'Missing permission': 'You do not have access to this action', ...all[403] };

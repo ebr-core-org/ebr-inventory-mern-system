@@ -131,7 +131,7 @@ const ACTION_LABELS: Record<string, string> = {
   'item.import_undo': 'Undid import',
   'item.export': 'Exported Excel',
   'item.list_export': 'Exported item list',
-  'item.move': 'Moved item to another cost center',
+  'item.move': 'Moved item to another warehouse',
   'transaction.create': 'Added transaction',
   'transaction.release': 'Released reservation',
   'transaction.cancel': 'Cancelled reservation',
@@ -614,8 +614,8 @@ function Details({ entry }: { entry: AuditEntry }) {
       const added = permissions?.to.filter((p) => !permissions.from.includes(p)) ?? []
       const removed = permissions?.from.filter((p) => !permissions.to.includes(p)) ?? []
       return [
-        costCenter && `Cost center: ${costCenterLabel(costCenter.from) || '(not set)'} → ${costCenterLabel(costCenter.to)}`,
-        costCenters && `Cost centers: ${centersText(costCenters.from)} → ${centersText(costCenters.to)}`,
+        costCenter && `Warehouse: ${costCenterLabel(costCenter.from) || '(not set)'} → ${costCenterLabel(costCenter.to)}`,
+        costCenters && `Warehouses: ${centersText(costCenters.from)} → ${centersText(costCenters.to)}`,
         added.length && `Allowed: ${added.map(permissionShortLabel).join(', ')}`,
         removed.length && `Removed: ${removed.map(permissionShortLabel).join(', ')}`,
         isActive && (isActive.to ? 'Enabled account' : 'Disabled account'),
@@ -626,8 +626,8 @@ function Details({ entry }: { entry: AuditEntry }) {
     case 'user.create':
       return [
         `Role: ${d.role}`,
-        d.costCenter && `Cost center: ${costCenterLabel(d.costCenter)}`,
-        d.costCenters?.length && `Cost centers: ${d.costCenters.map(costCenterLabel).join(', ')}`,
+        d.costCenter && `Warehouse: ${costCenterLabel(d.costCenter)}`,
+        d.costCenters?.length && `Warehouses: ${d.costCenters.map(costCenterLabel).join(', ')}`,
         d.permissions?.length && `Permissions: ${d.permissions.map(permissionShortLabel).join(', ')}`,
       ]
         .filter(Boolean)

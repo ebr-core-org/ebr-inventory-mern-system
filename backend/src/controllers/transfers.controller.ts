@@ -55,11 +55,11 @@ export async function createTransfer(req: Request, res: Response) {
   const body = req.body ?? {};
   const from = String(body.fromCostCenter ?? '');
   const to = String(body.toCostCenter ?? '');
-  if (!isCostCenter(from) || !isCostCenter(to)) throw new HttpError(400, 'Choose the From and To cost centers');
-  if (from === to) throw new HttpError(400, 'From and To must be different cost centers');
+  if (!isCostCenter(from) || !isCostCenter(to)) throw new HttpError(400, 'Choose the From and To warehouses');
+  if (from === to) throw new HttpError(400, 'From and To must be different warehouses');
   const allowed = userCostCenters(req.user);
   if (!allowed.includes(from as CostCenter) || !allowed.includes(to as CostCenter)) {
-    throw new HttpError(403, "You can only transfer between cost centers you're assigned to");
+    throw new HttpError(403, "You can only transfer between warehouses you're assigned to");
   }
 
   const date = parseDay(body.date);

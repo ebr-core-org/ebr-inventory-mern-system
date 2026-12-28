@@ -102,6 +102,19 @@ it("renames a user and shows the new name in the table", async () => {
   expect(await screen.findByRole('row', { name: 'Grace Hopper, edit user' })).toBeInTheDocument()
 })
 
+// "Cost center" means a group of warehouses (Servitek, Tyrepro); users are assigned warehouses.
+it('calls the warehouses a user works in warehouses, in the table and for each kind of account', async () => {
+  const user = userEvent.setup()
+  await user.click(await graceRow())
+  expect(screen.getByRole('columnheader', { name: 'Warehouses' })).toBeInTheDocument()
+  expect(screen.getByRole('group', { name: /^Warehouses/ })).toBeInTheDocument()
+  expect(document.body).not.toHaveTextContent(/cost center/i)
+
+  await user.click(screen.getByRole('row', { name: 'Boss, edit user' }))
+  expect(screen.getByLabelText('Warehouses')).toHaveValue('All warehouses')
+  expect(document.body).not.toHaveTextContent(/cost center/i)
+})
+
 it("won't save a blank name", async () => {
   const user = userEvent.setup()
   await user.click(await graceRow())

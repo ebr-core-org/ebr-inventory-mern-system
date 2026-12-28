@@ -73,8 +73,8 @@ describe('POST /api/transfers', () => {
   });
 
   it.each([
-    [{ toCostCenter: 'servitek' }, 400, 'From and To must be different cost centers'],
-    [{ toCostCenter: 'mars' }, 400, 'Choose the From and To cost centers'],
+    [{ toCostCenter: 'servitek' }, 400, 'From and To must be different warehouses'],
+    [{ toCostCenter: 'mars' }, 400, 'Choose the From and To warehouses'],
     [{ reference: 'No. 12' }, 400, 'Reference no.: type only the number (e.g. 1234)'],
     [{ lines: [] }, 400, 'Enter at least one item to transfer'],
     [{ lines: [{ quantity: 1 }] }, 400, 'Line 1: From item is not valid'],
@@ -94,7 +94,7 @@ describe('POST /api/transfers', () => {
     const servitekOnly = await createUser({ permissions: ['addTransactions'], costCenters: ['servitek'] });
     const res = await transfer(servitekOnly);
     expect(res.status).toBe(403);
-    expect(res.body.message).toBe("You can only transfer between cost centers you're assigned to");
+    expect(res.body.message).toBe("You can only transfer between warehouses you're assigned to");
   });
 
   it('saves nothing when an item is in the wrong cost center', async () => {

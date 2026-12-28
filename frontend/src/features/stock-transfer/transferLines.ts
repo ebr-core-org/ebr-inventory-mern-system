@@ -108,7 +108,7 @@ export function negativeCount(lines: TransferLine[]) {
 // The form's errors: { sides, date, reference, noLines } and lines: { [line key]: [messages] }.
 export function validateTransfer({ from, to, date, reference, lines }: TransferForm): TransferErrors {
   const errors: TransferErrors = { lines: {} }
-  if (!from || !to || from === to) errors.sides = 'Pick two different cost centers'
+  if (!from || !to || from === to) errors.sides = 'Pick two different warehouses'
   if (!date) errors.date = 'Pick the transfer date'
   if (reference.trim() && !/^\d+$/.test(reference.trim())) errors.reference = 'Type only the number (e.g. 1234)'
   const filled = filledLinesOf(lines)

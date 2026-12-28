@@ -69,7 +69,7 @@ export default function EditUserPanel({ user, onClose, onSaved, onUnlocked }: Ed
     setFormError('')
     const trimmedName = name.trim()
     if (!trimmedName) return setNameError('Enter a name')
-    if (!isAdmin && !costCenters.length) return setError('Pick at least one cost center')
+    if (!isAdmin && !costCenters.length) return setError('Pick at least one warehouse')
     const changes: UserChanges = {}
     if (trimmedName !== user.name) changes.name = trimmedName
     // In the COST_CENTERS order, so the comparison doesn't depend on the order they were ticked.
@@ -150,11 +150,11 @@ export default function EditUserPanel({ user, onClose, onSaved, onUnlocked }: Ed
 
       {isAdmin ? (
         <TextField
-          label="Cost centers"
+          label="Warehouses"
           readOnly
           tabIndex={-1}
-          value="All cost centers"
-          hint="Admins switch between every cost center in the sidebar, so they aren't assigned one."
+          value="All warehouses"
+          hint="Admins switch between every warehouse in the sidebar, so they aren't assigned one."
         />
       ) : (
         <CostCenterChecklist

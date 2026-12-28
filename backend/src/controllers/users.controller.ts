@@ -29,7 +29,7 @@ export function parseCostCenters(value: unknown) {
   const list = Array.isArray(value) ? value.map(String) : [];
   const unknown = list.find((c) => !isCostCenter(c));
   if (unknown !== undefined || !list.length) {
-    throw new HttpError(400, `Pick at least one cost center: ${COST_CENTERS.map((c) => c.label).join(', ')}`);
+    throw new HttpError(400, `Pick at least one warehouse: ${COST_CENTERS.map((c) => c.label).join(', ')}`);
   }
   return COST_CENTER_VALUES.filter((c) => list.includes(c as string));
 }
@@ -84,7 +84,7 @@ export async function updateUser(req: Request, res: Response) {
   }
   if (body.costCenters !== undefined) {
     const costCenters = parseCostCenters(body.costCenters);
-    if (user.role === 'admin') throw new HttpError(409, 'Admins switch between every cost center, so they have none to set.');
+    if (user.role === 'admin') throw new HttpError(409, 'Admins switch between every warehouse, so they have none to set.');
     updates.costCenters = costCenters;
   }
   if (body.permissions !== undefined) {
