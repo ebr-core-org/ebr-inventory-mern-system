@@ -17,6 +17,7 @@
     "migrate:cost-centers": "tsx scripts/migrate-cost-centers.ts",
     "migrate:permissions": "tsx scripts/migrate-permissions.ts",
     "redate:balance-forwarded": "tsx scripts/redate-balance-forwarded.ts",
+    "backfill:last-transaction-time": "tsx scripts/backfill-last-transaction-time.ts",
     "fix:brand-aliases": "tsx scripts/fix-brand-aliases.ts",
     "fix:brr-to-batch-out": "tsx scripts/convert-brr-to-batch-out.ts",
     "typecheck": "tsc -p . && tsc -p test"
