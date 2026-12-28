@@ -40,6 +40,7 @@ export const item = {
   balanceForwarded: 50,
   transactionCount: 2,
   lastTransactionDate: DAY,
+  lastTransactionAt: NOW,
   lastTransactionType: 'OUT',
   archivedAt: null,
   balanceCheck: null,

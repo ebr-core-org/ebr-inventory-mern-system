@@ -9,7 +9,7 @@ import { getErrorMessage } from '../../api/auth'
 import { getItemByItemId, getItemTransactions } from '../../api/items'
 import { createTransaction } from '../../api/transactions'
 import { useLiveUpdates } from '../../hooks/useLiveUpdates'
-import { formatDate, formatNumber, todayInputValue } from '../../utils/format'
+import { formatDate, formatDateWithTime, formatNumber, todayInputValue } from '../../utils/format'
 import { isCompleteItemId, parseItemId } from '../../utils/itemId'
 import ItemCodePicker from './ItemCodePicker'
 import ReceivingReportPanel from './ReceivingReportPanel'
@@ -388,7 +388,7 @@ function SingleEntryPanel({ onClose, onSaved, modeToggle, isActive }: EntryPanel
         <dl>
           <div>
             <dt>Last transaction date</dt>
-            <dd>{item ? formatDate(item.lastTransactionDate) : '—'}</dd>
+            <dd>{item ? formatDateWithTime(item.lastTransactionDate, item.lastTransactionAt) : '—'}</dd>
           </div>
           <div>
             <dt>Last transaction type</dt>

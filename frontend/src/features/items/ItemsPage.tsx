@@ -22,7 +22,7 @@ import {
   unmarkBalanceCorrect,
 } from '../../api/items'
 import { useLiveUpdates } from '../../hooks/useLiveUpdates'
-import { formatDate, formatNumber, pluralize } from '../../utils/format'
+import { formatDate, formatDateWithTime, formatNumber, pluralize } from '../../utils/format'
 import { EMPTY_FILTERS, countActiveFilters, filterChips, readFilters } from '../../utils/filters'
 import searchIcon from '../../assets/icons/search.svg'
 import plusIcon from '../../assets/icons/plus.svg'
@@ -624,7 +624,7 @@ export default function ItemsPage() {
                           {formatNumber(item.balance)}
                         </span>
                       </td>
-                      {seesStock && <td className="items-muted">{formatDate(item.lastTransactionDate)}</td>}
+                      {seesStock && <td className="items-muted">{formatDateWithTime(item.lastTransactionDate, item.lastTransactionAt)}</td>}
                       {hasRowActions && (
                         <td className="items-actions">
                           {isArchivedView ? (

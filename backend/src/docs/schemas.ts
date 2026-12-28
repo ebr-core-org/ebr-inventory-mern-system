@@ -29,6 +29,7 @@ const itemFields = {
   balanceForwarded: int('The opening stock.'),
   transactionCount: int('Entries in its ledger, the balance forwarded included.'),
   lastTransactionDate: orNull(day(), 'The day of its latest entry.'),
+  lastTransactionAt: orNull(time(), 'When that entry was saved, or when it was confirmed out if it was a reservation. Missing on items from before this field existed.'),
   lastTransactionType: orNull(oneOf(Transaction.TYPES)),
   archivedAt: orNull(time(), 'When it was archived, or null for an active item.'),
   balanceCheck: orNull(ref('BalanceCheck'), 'The "Correct balance" mark, or null.'),
@@ -112,11 +113,11 @@ export const schemas: Record<string, Schema> = {
   Item: obj(
     itemFields,
     // Which fields come back depends on the user's permissions (see GET /api/items).
-    ['category', 'balanceForwarded', 'transactionCount', 'lastTransactionDate', 'lastTransactionType', 'archivedAt', 'balanceCheck', 'lowStockThreshold'],
+    ['category', 'balanceForwarded', 'transactionCount', 'lastTransactionDate', 'lastTransactionAt', 'lastTransactionType', 'archivedAt', 'balanceCheck', 'lowStockThreshold'],
   ),
   SavedItem: obj(
     { ...itemFields, costCenter, createdBy: id(), archivedBy: id(), ...savedFields },
-    ['lastTransactionDate', 'lastTransactionType', 'createdBy', 'archivedBy'],
+    ['lastTransactionDate', 'lastTransactionAt', 'lastTransactionType', 'createdBy', 'archivedBy'],
     'The whole item, as it is after saving.',
   ),
 

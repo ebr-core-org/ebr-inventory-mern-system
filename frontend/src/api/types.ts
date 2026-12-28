@@ -118,6 +118,8 @@ export interface Item extends BasicItem {
   balanceForwarded: number
   transactionCount: number
   lastTransactionDate?: IsoDate | null
+  // When that entry was saved. Missing until the item's next transaction or the backfill script.
+  lastTransactionAt?: IsoDate | null
   lastTransactionType?: TransactionType | null
   archivedAt: IsoDate | null
 }

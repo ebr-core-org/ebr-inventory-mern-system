@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { formatDate, formatNumber, pluralize, todayInputValue } from './format'
+import { formatDate, formatDateWithTime, formatNumber, pluralize, todayInputValue } from './format'
 
 afterEach(() => vi.useRealTimers())
 
@@ -13,6 +13,19 @@ describe('formatDate', () => {
   it('shows a dash when there is no date', () => {
     expect(formatDate(null)).toBe('—')
     expect(formatDate('')).toBe('—')
+  })
+})
+
+describe('formatDateWithTime', () => {
+  it('puts the time an entry was saved (Manila) beside its date', () => {
+    expect(formatDateWithTime('2026-12-28T00:00:00.000Z', '2026-12-28T07:42:00.000Z')).toBe('12/28/2026 · 3:42 PM')
+    // Back-dated: the date stays the one entered.
+    expect(formatDateWithTime('2026-12-20T00:00:00.000Z', '2026-12-28T07:42:00.000Z')).toBe('12/20/2026 · 3:42 PM')
+  })
+
+  it('shows only the date when the time is not known, and a dash when there is no date', () => {
+    expect(formatDateWithTime('2026-12-28T00:00:00.000Z', null)).toBe('12/28/2026')
+    expect(formatDateWithTime(null, null)).toBe('—')
   })
 })
 
