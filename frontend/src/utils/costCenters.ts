@@ -1,6 +1,7 @@
 import type { CostCenter, User } from '../api/types'
 
-// The cost centers (branches). Keep in step with backend config/costCenters.js.Cost centers
+// The warehouses, called cost centers in the code and the API (X-Cost-Center). The cost centers
+// people see in the app are WAREHOUSE_GROUPS below. Keep in step with backend config/costCenters.ts.
 export const COST_CENTERS: { value: CostCenter; label: string }[] = [
   { value: 'warehouse-1', label: 'Warehouse #1' },
   { value: 'servitek', label: 'Servitek (#2 - #7)' },
@@ -22,6 +23,14 @@ export const COST_CENTER_MARKS: Record<CostCenter, string> = {
   'ryan-peddling': 'RP',
   tyrepro: 'TP',
 }
+
+// The cost centers people see in the app, each with its warehouses. They only group the sidebar's
+// warehouse card; the server doesn't know them. To add one, add it here. Every warehouse must be in
+// exactly one, or it won't show in the card. The card lists them in COST_CENTERS order.
+export const WAREHOUSE_GROUPS: { label: string; warehouses: CostCenter[] }[] = [
+  { label: 'Servitek', warehouses: ['warehouse-1', 'servitek', 'repair-shop', 'accessory-shop', 'carlota', 'ryan-peddling'] },
+  { label: 'Tyrepro', warehouses: ['tyrepro'] },
+]
 
 export const DEFAULT_COST_CENTER: CostCenter = 'servitek'
 

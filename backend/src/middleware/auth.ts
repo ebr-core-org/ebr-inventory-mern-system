@@ -50,12 +50,12 @@ export function resolveCostCenter(req: Request, res: Response, next: NextFunctio
   const requested = req.get('X-Cost-Center');
   if (req.user!.role !== 'admin') {
     const allowed = userCostCenters(req.user);
-    if (!allowed.length) throw new HttpError(403, 'Your account has no cost center. Ask an admin to set one.');
-    if (requested && !allowed.includes(requested as CostCenter)) throw new HttpError(403, "You don't have access to that cost center");
+    if (!allowed.length) throw new HttpError(403, 'Your account has no warehouse. Ask an admin to set one.');
+    if (requested && !allowed.includes(requested as CostCenter)) throw new HttpError(403, "You don't have access to that warehouse");
     req.costCenter = (requested as CostCenter | undefined) || allowed[0];
     return next();
   }
-  if (requested && !isCostCenter(requested)) throw new HttpError(400, `Unknown cost center: ${requested}`);
+  if (requested && !isCostCenter(requested)) throw new HttpError(400, `Unknown warehouse: ${requested}`);
   // Checked by isCostCenter just above.
   req.costCenter = (requested as CostCenter | undefined) || DEFAULT_COST_CENTER;
   next();

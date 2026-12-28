@@ -81,8 +81,8 @@ Each line saves two linked transactions: an \`OUT\` in the From cost center and 
       },
       errors: {
         400: {
-          'Cost center missing or unknown': 'Choose the From and To cost centers',
-          'Same cost center twice': 'From and To must be different cost centers',
+          'Cost center missing or unknown': 'Choose the From and To warehouses',
+          'Same cost center twice': 'From and To must be different warehouses',
           'Bad date': 'Date is not a valid date',
           'Reference is not a number': 'Reference no.: type only the number (e.g. 1234)',
           'No lines': 'Enter at least one item to transfer',
@@ -90,7 +90,7 @@ Each line saves two linked transactions: an \`OUT\` in the From cost center and 
           'Item is not an ID': 'Line 1: From item is not valid',
           'Bad quantity': 'Line 1: quantity out must be a whole number of at least 1',
         },
-        403: { "A cost center that isn't theirs": "You can only transfer between cost centers you're assigned to" },
+        403: { "A cost center that isn't theirs": "You can only transfer between warehouses you're assigned to" },
         404: { 'Item in another cost center': "Line 1: the To item isn't in Carlota" },
         409: { 'An item is archived': 'Line 1: ITM-00034 is archived. Restore it on the Items page first.' },
       },

@@ -70,7 +70,7 @@ export default function UsersPage() {
           <div>
             <h1>User management</h1>
             <p className="users-subtitle">
-              Click a user to assign their cost center or disable their account. Admins see every cost center.
+              Click a user to assign their warehouses or disable their account. Admins see every warehouse.
             </p>
           </div>
           <Button onClick={() => navigate('/users/new')}>
@@ -97,7 +97,7 @@ export default function UsersPage() {
                     <th>Name</th>
                     <th>User ID</th>
                     <th>Role</th>
-                    <th>Cost center</th>
+                    <th>Warehouses</th>
                     <th>Permissions</th>
                     <th>Last login</th>
                     <th>Status</th>
@@ -125,7 +125,7 @@ export default function UsersPage() {
                         <td>{ROLE_LABELS[user.role] ?? user.role}</td>
                         <td>
                           {user.role === 'admin' ? (
-                            <span className="items-muted">All cost centers</span>
+                            <span className="items-muted">All warehouses</span>
                           ) : userCostCenters(user).length ? (
                             <span className="users-cost-center">{userCostCenters(user).map(costCenterLabel).join(', ')}</span>
                           ) : (

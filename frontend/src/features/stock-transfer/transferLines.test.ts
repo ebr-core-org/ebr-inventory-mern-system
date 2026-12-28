@@ -116,8 +116,8 @@ describe('validateTransfer', () => {
   })
 
   it.each<[Partial<TransferForm>, keyof TransferErrors, string]>([
-    [{ to: 'servitek' }, 'sides', 'Pick two different cost centers'],
-    [{ to: '' }, 'sides', 'Pick two different cost centers'],
+    [{ to: 'servitek' }, 'sides', 'Pick two different warehouses'],
+    [{ to: '' }, 'sides', 'Pick two different warehouses'],
     [{ date: '' }, 'date', 'Pick the transfer date'],
     [{ reference: 'No. 12' }, 'reference', 'Type only the number (e.g. 1234)'],
     [{ lines: [line()] }, 'noLines', 'Enter at least one item to transfer'],

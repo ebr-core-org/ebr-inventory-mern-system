@@ -62,7 +62,7 @@ export default function DashboardPage() {
       <section className="workspace-content dashboard">
         <header className="dashboard-header">
           <h1 className="visually-hidden">Dashboard</h1>
-          <p className="dashboard-eyebrow">Cost center</p>
+          <p className="dashboard-eyebrow">Warehouse</p>
           <p className="dashboard-cost-center">{costCenterLabel(costCenter)}</p>
         </header>
 
