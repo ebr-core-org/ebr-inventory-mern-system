@@ -1,0 +1,73 @@
+name: Strict TDD
+
+# Proves that a PR's tests are honest (tdd/check.mjs; docs/TESTING.md, "Strict TDD").
+on:
+  pull_request:
+    branches: [staging]
+    types: [opened, reopened, synchronize, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  # New commits cancel earlier approvals: a label only covers what the person looked at.
+  # Runs no code from the PR, because it may change labels.
+  approvals:
+    name: Reset approvals
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - if: github.event.action == 'synchronize' || github.event.action == 'reopened'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels
+        run: |
+          for label in test-change-approved tdd-exempt; do
+            if gh api "$PR" --jq '.[].name' | grep -qx "$label"; then gh api -X DELETE "$PR/$label"; fi
+          done
+
+  check:
+    name: TDD check
+    needs: approvals
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+      - run: |
+          npm ci --prefix backend & backend=$!
+          npm ci --prefix frontend
+          wait $backend
+      - run: node --test tdd/*.test.mjs .claude/hooks/*.test.mjs
+      # The check comes from staging, so a PR can't loosen the check that judges it.
+      # (Only the PR that first adds it uses its own.)
+      - name: TDD check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          rules="$RUNNER_TEMP/rules"
+          mkdir -p "$rules"
+          if git cat-file -e "$BASE:tdd/check.mjs" 2>/dev/null; then
+            git archive "$BASE" tdd | tar -x -C "$rules"
+          else
+            cp -r tdd "$rules/"
+          fi
+          LABELS=$(gh api "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels" --jq 'map(.name) | join(",")')
+          export LABELS
+          node "$rules/tdd/check.mjs" "$BASE"

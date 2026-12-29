@@ -92,11 +92,51 @@ When changing code that has no tests yet, first write tests that pin down what i
 
 For a known bug that isn't fixed yet, `it.fails(...)` documents it and keeps the run green. When the bug is fixed, the test starts "unexpectedly passing": remove `.fails` then.
 
+## Strict TDD
+
+AI tools (and people in a hurry) sometimes make tests pass by weakening the tests. These checks make that hard to do unseen.
+
+| Check | Where | What it refuses |
+|---|---|---|
+| Lint | `npm run lint` in both packages | `.only`, `.skip`, `.todo`, tests without `expect`, `expect(true)`, commented-out tests, `it.fails` without a comment saying why |
+| Red | "TDD check" on PRs into `staging` | Code changes where no new test fails on the old code |
+| Green | same | A changed test file that fails, doesn't run or skips a test |
+| Old tests | same | An existing test, hook, helper or list that was edited or removed, a new mock in an existing test file, or an old test that fails on the new code |
+| Guards | same | Changes to the test setup and helpers, CI, lint rules, hooks or `tdd/` itself |
+
+Adding tests to an existing file is always fine. Changes to comments, types, styles and docs need no failing test.
+
+**When the check is right but so are you**, one of us adds a label to the PR on GitHub (your own PR is fine). Read what the check lists first:
+
+- `test-change-approved`: the listed test or guard changes are on purpose, for example because the feature's rules changed.
+- `tdd-exempt`: the code changed but there is nothing new to test, for example a refactor.
+
+**Only a person adds these labels, never an AI.** A new push removes both, so an approval only covers what you looked at.
+
+Run it yourself with `node tdd/check.mjs` from the repo root, after committing. It compares your branch with `origin/staging`, in throwaway copies. The check's own tests: `node --test tdd/*.test.mjs .claude/hooks/*.test.mjs`.
+
+**While Claude Code works**, two more things apply to everyone who opens this repo with it:
+
+- `CLAUDE.md` tells it to write the test, show it failing, and wait for your OK before it writes the code.
+- A hook (`.claude/hooks/tdd-guard.mjs`) asks you before it changes an existing test or a guard, and refuses `--no-verify` and the approval labels. Adding tests needs no question. When it asks, read what it wants to change before you say yes.
+
+It can't catch everything: a weak new test, or code written to fit only the tested values, still needs a person to read it.
+
+## Mutation testing
+
+Coverage says which lines ran, not whether a test would notice a mistake in them. `npm run test:mutation` (in `backend/`, 1-2 minutes) makes small breaks in the stock balance, permission and parsing rules, one at a time, and runs the tests on each. A break that no test notices has "survived": read it, and add a test if it could be a real mistake. Some can't be: changing a label's text, for example.
+
+- Open `backend/reports/mutation/mutation.html` to see each survivor in the code.
+- On GitHub, "Mutation report" runs on PRs that touch those rules or the backend tests. It is a report and doesn't block merging.
+- The first score (December 2026) was 85%: 215 of 254 breaks were noticed.
+- The contract test can't run here (Stryker's copy of `backend/` has no frontend next to it), so survivors in the permission labels and role lists may still be caught by `npm test`.
+- To cover another file, add it to `backend/stryker.config.mjs` and its tests to `backend/vitest.mutation.config.mjs`.
+
 ## Before you push
 
 - The **pre-push hook** runs the type check (`npm run typecheck`) in both packages, the backend unit tests and the frontend tests, which takes a few seconds. If they fail, the push stops. `git push --no-verify` skips the hook in an emergency; CI still runs everything.
 - **CI** (GitHub Actions, `.github/workflows/test.yml`) runs on every PR and push to `staging` or `main`:
-  - backend: type check, all tests with coverage
+  - backend: lint (tests only), type check, all tests with coverage
   - frontend: lint, type check, tests, build
 
 ## Security headers

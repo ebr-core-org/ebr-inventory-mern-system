@@ -4,6 +4,8 @@ import reactHooks from 'eslint-plugin-react-hooks'
 import reactRefresh from 'eslint-plugin-react-refresh'
 import { defineConfig, globalIgnores } from 'eslint/config'
 import tseslint from 'typescript-eslint'
+import vitest from '@vitest/eslint-plugin'
+import honestTests from '../tdd/eslint-tests.mjs'
 
 export default defineConfig([
   globalIgnores(['dist']),
@@ -30,4 +32,6 @@ export default defineConfig([
     ],
     languageOptions: { globals: globals.browser },
   },
+  // Refuses fake tests (see docs/TESTING.md, "Strict TDD").
+  honestTests(vitest, ['src/**/*.test.{ts,tsx}']),
 ])
