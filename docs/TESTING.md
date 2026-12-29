@@ -113,7 +113,12 @@ Adding tests to an existing file is always fine. Changes to comments, types, sty
 
 **Only a person adds these labels, never an AI.** A new push removes both, so an approval only covers what you looked at.
 
-Run it yourself with `node tdd/check.mjs` from the repo root, after committing. It compares your branch with `origin/staging`, in throwaway copies. The check's own tests: `node --test tdd/*.test.mjs`.
+Run it yourself with `node tdd/check.mjs` from the repo root, after committing. It compares your branch with `origin/staging`, in throwaway copies. The check's own tests: `node --test tdd/*.test.mjs .claude/hooks/*.test.mjs`.
+
+**While Claude Code works**, two more things apply to everyone who opens this repo with it:
+
+- `CLAUDE.md` tells it to write the test, show it failing, and wait for your OK before it writes the code.
+- A hook (`.claude/hooks/tdd-guard.mjs`) asks you before it changes an existing test or a guard, and refuses `--no-verify` and the approval labels. Adding tests needs no question. When it asks, read what it wants to change before you say yes.
 
 It can't catch everything: a weak new test, or code written to fit only the tested values, still needs a person to read it.
 
