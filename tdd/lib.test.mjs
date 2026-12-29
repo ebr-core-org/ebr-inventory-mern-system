@@ -90,7 +90,7 @@ describe('which files count', () => {
     assert.ok(isTest('frontend/src/a/B.test.tsx') && isTest(FILE) && !isTest('backend/src/a.ts'));
     assert.ok(isSource('backend/src/a.ts') && isSource('frontend/src/B.tsx') && isSource('backend/server.ts'));
     for (const f of ['frontend/src/B.test.tsx', 'frontend/src/a.css', 'docs/a.md', 'backend/test/helpers/db.ts']) assert.ok(!isSource(f), f);
-    for (const f of ['tdd/check.mjs', '.github/workflows/test.yml', 'backend/vitest.config.mjs', 'frontend/vitest.config.js',
+    for (const f of ['tdd/check.mjs', '.github/workflows/test.yml', 'backend/vitest.config.mjs', 'backend/vitest.mutation.config.mjs', 'backend/stryker.config.mjs', 'frontend/vitest.config.js',
       'frontend/vite.config.js', 'backend/test/helpers/db.ts', 'backend/test/setup/env.ts', 'frontend/test/setup.ts', 'backend/eslint.config.mjs',
       '.claude/settings.json', '.claude/hooks/a.mjs', '.githooks/pre-push', 'CLAUDE.md']) assert.ok(isGuard(f), f);
     for (const f of [FILE, 'backend/src/a.ts', 'docs/TESTING.md']) assert.ok(!isGuard(f), f);
