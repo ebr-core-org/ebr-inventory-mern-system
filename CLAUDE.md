@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # CLAUDE.md
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
@@ -108,7 +107,6 @@ One container: Express serves the API and the built frontend on the same port. R
 - Feature branches start from `staging` and merge into `staging`. Only `staging` may merge into `main` (enforced by CI), using a merge commit, never a squash.
 - Work test-first: write a failing test, make it pass, then tidy up.
 - `/create-pr <base> <branch>` and `/pr-description` are project skills. PR descriptions use simple English and have no "Generated with" footer.
-=======
 # EBR Inventory System
 
 Express + MongoDB API in `backend/`, React app in `frontend/`, both TypeScript. Read `docs/TESTING.md` before writing tests.
@@ -140,4 +138,3 @@ A bug fix starts with a test that reproduces the bug. Refactors, comments, style
 ## Branches
 
 Feature branches start from `staging`, and pull requests go into `staging`. Only `staging` merges into `main`, with a merge commit.
->>>>>>> origin/staging
