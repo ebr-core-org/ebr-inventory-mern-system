@@ -122,6 +122,16 @@ Run it yourself with `node tdd/check.mjs` from the repo root, after committing. 
 
 It can't catch everything: a weak new test, or code written to fit only the tested values, still needs a person to read it.
 
+## Mutation testing
+
+Coverage says which lines ran, not whether a test would notice a mistake in them. `npm run test:mutation` (in `backend/`, 1-2 minutes) makes small breaks in the stock balance, permission and parsing rules, one at a time, and runs the tests on each. A break that no test notices has "survived": read it, and add a test if it could be a real mistake. Some can't be: changing a label's text, for example.
+
+- Open `backend/reports/mutation/mutation.html` to see each survivor in the code.
+- On GitHub, "Mutation report" runs on PRs that touch those rules or the backend tests. It is a report and doesn't block merging.
+- The first score (December 2026) was 85%: 215 of 254 breaks were noticed.
+- The contract test can't run here (Stryker's copy of `backend/` has no frontend next to it), so survivors in the permission labels and role lists may still be caught by `npm test`.
+- To cover another file, add it to `backend/stryker.config.mjs` and its tests to `backend/vitest.mutation.config.mjs`.
+
 ## Before you push
 
 - The **pre-push hook** runs the type check (`npm run typecheck`) in both packages, the backend unit tests and the frontend tests, which takes a few seconds. If they fail, the push stops. `git push --no-verify` skips the hook in an emergency; CI still runs everything.

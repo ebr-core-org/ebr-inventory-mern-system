@@ -13,6 +13,7 @@
     "test:integration": "vitest run --project integration",
     "test:watch": "vitest",
     "test:cov": "vitest run --coverage",
+    "test:mutation": "stryker run",
     "seed:admin": "tsx scripts/seed-admin.ts",
     "migrate:warehouse-role": "tsx scripts/migrate-staff-to-warehouse.ts",
     "migrate:cost-centers": "tsx scripts/migrate-cost-centers.ts",
@@ -43,6 +44,8 @@
   },
   "devDependencies": {
     "@apidevtools/swagger-parser": "^13.1.0",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@types/cookie-parser": "^1.4.10",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",

@@ -34,6 +34,10 @@ dist-ssr
 # Test coverage reports
 coverage/
 
+# Mutation testing (Stryker)
+backend/reports/
+.stryker-tmp/
+
 # Database backups
 backup/
 

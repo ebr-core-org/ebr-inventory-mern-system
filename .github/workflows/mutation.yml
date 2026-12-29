@@ -1,0 +1,50 @@
+name: Mutation testing
+
+# Breaks the stock, permission and parsing rules on purpose and reports which breaks no test noticed.
+# A report, not a required check (docs/TESTING.md, "Mutation testing").
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - backend/src/services/balance.service.ts
+      - backend/src/config/permissions.ts
+      - backend/src/utils/parse.ts
+      - backend/test/**
+      - backend/*.config.mjs
+      - .github/workflows/mutation.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutation:
+    name: Mutation report
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
+      - run: npm ci
+      - run: npm run test:mutation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: backend/reports/mutation/

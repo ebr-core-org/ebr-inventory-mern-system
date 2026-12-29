@@ -9,7 +9,7 @@ export const isTest = (file) => /^(backend\/test|frontend\/src)\/.*\.test\.[jt]s
 
 // What tests run on: helpers, setup and the test runner's settings.
 export const isSupport = (file) =>
-  !isTest(file) && /^((backend|frontend)\/test\/|(backend|frontend)\/(vitest|vite)\.config\.)/.test(file);
+  !isTest(file) && /^((backend|frontend)\/test\/|(backend|frontend)\/(vitest|vite)(\.mutation)?\.config\.)/.test(file);
 
 // Files that decide whether tests are honest. Changing one needs a person's approval.
 export const isGuard = (file) =>
