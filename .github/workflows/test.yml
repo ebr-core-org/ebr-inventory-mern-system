@@ -30,6 +30,8 @@ jobs:
           path: ~/.cache/mongodb-binaries
           key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('backend/package-lock.json') }}
       - run: npm ci
+      # Refuses fake tests (tdd/eslint-tests.mjs).
+      - run: npm run lint
       - run: npm run typecheck
       # The production build the Dockerfile runs (tsconfig.build.json).
       - run: npm run build
