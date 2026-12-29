@@ -126,12 +126,14 @@ try {
     APPROVED,
   );
 
-  const scripts = (side, f) => JSON.stringify(JSON.parse(text(side, f) ?? '{}').scripts);
+  // Only the scripts that run checks; other npm scripts may come and go.
+  const scripts = (side, f) =>
+    JSON.stringify(Object.entries(JSON.parse(text(side, f) ?? '{}').scripts ?? {}).filter(([name]) => /test|lint|typecheck/.test(name)));
   section(
     'The guards are unchanged',
     [
       ...changed.filter(isGuard),
-      ...changed.filter((f) => /^(backend|frontend)\/package\.json$/.test(f) && scripts('base', f) !== scripts('head', f)).map((f) => `${f}: scripts`),
+      ...changed.filter((f) => /^(backend|frontend)\/package\.json$/.test(f) && scripts('base', f) !== scripts('head', f)).map((f) => `${f}: test, lint or typecheck scripts`),
     ],
     APPROVED,
   );
