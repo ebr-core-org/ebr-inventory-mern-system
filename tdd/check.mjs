@@ -88,10 +88,11 @@ function cleanUp() {
 
 const report = [];
 let failed = false;
-function section(title, problems, label) {
+// good/bad: the title when there are no problems, and when there are.
+function section(good, bad, problems, label) {
   const excused = problems.length > 0 && label !== undefined && labels.includes(label);
   if (problems.length && !excused) failed = true;
-  report.push(`### ${problems.length ? (excused ? '🟡' : '❌') : '✅'} ${title}`);
+  report.push(problems.length ? `### ${excused ? '🟡' : '❌'} ${bad}` : `### ✅ ${good}`);
   if (excused) report.push(`A person approved this with the \`${label}\` label:`);
   report.push(...problems.slice(0, 30).map((p) => `- ${p}`));
   if (problems.length > 30) report.push(`- …and ${problems.length - 30} more`);
@@ -109,16 +110,21 @@ try {
 
   const wentRed = judgeRed(red, green);
   section(
-    'Red: a new test fails on the old code',
+    sources.length ? 'Red: a new test failed on the old code, as it should' : 'Red: not needed, because the code still does the same',
+    'Red: the code changed, but no new test fails on the old code',
     sources.length && !wentRed.length ? [`No test fails without this change to: ${sources.join(', ')}`] : [],
     EXEMPT,
   );
-  if (!sources.length) report.push('No change in what the code does, so no failing test is needed.', '');
   if (wentRed.length) report.push(`${wentRed.length} test(s) failed on the old code and pass now:`, ...wentRed.slice(0, 15).map((t) => `- ${t}`), '');
 
-  section('Green: added and changed tests pass, none skipped', judgeGreen(green, newTests));
   section(
-    'Existing tests are untouched and still pass',
+    newTests.length ? 'Green: all added and changed tests pass, none skipped' : 'Green: no test files were added or changed',
+    'Green: some added or changed tests fail, are skipped or did not run',
+    judgeGreen(green, newTests),
+  );
+  section(
+    'Existing tests: none were changed or removed, and they still pass',
+    'Existing tests: some were changed or removed, or fail on the new code',
     [
       ...weakened(texts('base', tests), texts('head', tests)),
       ...judgeGreen(old, oldTests).map((p) => `old version of the test, on the new code: ${p}`),
@@ -130,7 +136,8 @@ try {
   const scripts = (side, f) =>
     JSON.stringify(Object.entries(JSON.parse(text(side, f) ?? '{}').scripts ?? {}).filter(([name]) => /test|lint|typecheck/.test(name)));
   section(
-    'The guards are unchanged',
+    'Guards: no guard files changed',
+    'Guards: these files control how tests run and are judged, and they changed',
     [
       ...changed.filter(isGuard),
       ...changed.filter((f) => /^(backend|frontend)\/package\.json$/.test(f) && scripts('base', f) !== scripts('head', f)).map((f) => `${f}: test, lint or typecheck scripts`),
