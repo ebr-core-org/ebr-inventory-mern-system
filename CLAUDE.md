@@ -13,7 +13,7 @@ EBR Inventory: a multi-warehouse stock ledger that replaced an Excel workbook. E
 | Dev server | backend | `npm run dev` (port 5000) |
 | Dev server | frontend | `npm run dev` (port 5173, proxies `/api` to 5000; override with `API_PROXY_TARGET`) |
 | Type check | both | `npm run typecheck` (in backend: the app, then the tests) |
-| Lint | frontend only | `npm run lint` |
+| Lint | both | `npm run lint` (in backend: the tests only) |
 | All tests | both | `npm test` |
 | Unit / integration only | backend | `npm run test:unit` / `npm run test:integration` |
 | One test file | both | `npx vitest run test/unit/services/ledger.test.ts` |
@@ -22,7 +22,7 @@ EBR Inventory: a multi-warehouse stock ledger that replaced an Excel workbook. E
 
 Backend unit tests need no database. Integration tests start an in-memory MongoDB replica set and run one file at a time, because all files share it.
 
-CI runs the type check, tests and build in both packages, plus frontend lint. `.githooks/pre-push` runs the fast subset once enabled with `git config core.hooksPath .githooks`.
+CI runs lint, the type check, tests and build in both packages. `.githooks/pre-push` runs the fast subset once enabled with `git config core.hooksPath .githooks`.
 
 ## Real databases
 
