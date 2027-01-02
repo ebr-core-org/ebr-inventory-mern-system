@@ -187,7 +187,7 @@ export default function FilterDropdown({
                     onChange={(e) => set({ added: e.target.checked ? 'today' : '' })}
                   />
                   <span className="filter-option-label">Added today</span>
-                  {facets && <span className="filter-option-count">{formatNumber(facets.addedToday)}</span>}
+                  {facets?.addedToday !== undefined && <span className="filter-option-count">{formatNumber(facets.addedToday)}</span>}
                 </label>
               </div>
             </section>

@@ -248,11 +248,12 @@ Archived items are included, because adding one again is refused. Fewer than 3 l
       tag: 'Items',
       id: 'listFacets',
       summary: 'Get the filter choices and their counts',
-      who: 'Any of `viewItems`, `addTransactions`, `viewTransactions`, `viewDailyReport`',
+      who: 'Any of `viewItems`, `addTransactions`, `viewTransactions`, `viewDailyReport`, `viewPricelist`',
       costCenter: true,
       about: `
 Everything the filter dropdown shows, each with how many **active** items it has. The counts ignore any other filter.
 
+- With only \`viewPricelist\`: no \`addedToday\`, \`addedBy\` or \`checked\`.
 - \`stock\` comes only with \`viewItemStock\` or \`addTransactions\`, and \`transacted\` only with \`viewItemStock\`.
 - The first brand is always "No brand" (\`__NONE__\`).`,
       params: [query('warehouses', '`all` counts every cost center the user may open, instead of the one in `X-Cost-Center`.', oneOf(['all']))],
@@ -270,7 +271,7 @@ Everything the filter dropdown shows, each with how many **active** items it has
               stock: obj({ in: int(), out: int(), negative: int() }),
               transacted: yesNo,
             },
-            ['stock', 'transacted'],
+            ['addedToday', 'addedBy', 'checked', 'stock', 'transacted'],
           ),
           {
             categories: [

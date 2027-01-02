@@ -257,3 +257,29 @@ describe('reports', () => {
     }
   });
 });
+
+describe('the pricelist', () => {
+  it('matches', async () => {
+    await addItem();
+    const noAccess = await createUser({ permissions: ['viewItems'] });
+
+    expect(documented('listPricelist', 200, await api.get('/api/pricelist')).items).toHaveLength(1);
+    documented('listPricelist', 403, await as(noAccess).get('/api/pricelist'));
+  });
+
+  it('matches for one item', async () => {
+    const item = await addItem();
+    await addItem('2.25-17 TUBE', 'carlota');
+
+    expect(documented('getPricelistItem', 200, await api.get(`/api/pricelist/${item._id}`)).warehouses).toHaveLength(7);
+    documented('getPricelistItem', 400, await api.get('/api/pricelist/nope'));
+    documented('getPricelistItem', 404, await as(admin, 'carlota').get(`/api/pricelist/${item._id}`));
+  });
+
+  it('matches for the filter choices of a user with only viewPricelist', async () => {
+    await addItem();
+    const user = await createUser({ permissions: ['viewPricelist'] });
+
+    expect(documented('listFacets', 200, await as(user).get('/api/items/facets')).brands).toHaveLength(2);
+  });
+});

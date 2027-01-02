@@ -152,13 +152,46 @@ export interface ItemList extends Page {
   addedByNames?: Record<string, string>
 }
 
+// A pricelist row: the item's prices in the current warehouse, in pesos. null: not set.
+export interface PriceRow {
+  _id: Id
+  itemId: string
+  category: string
+  code: string
+  brand: string
+  typeDesign: string
+  fleetPrice: number | null
+  wholesalePrice: number | null
+  srp: number | null
+  promo: string
+  fitment: string
+}
+
+export interface Pricelist extends Page {
+  items: PriceRow[]
+}
+
+// One warehouse's item of the product shown in Price details.
+export type WarehousePriceItem = Pick<PriceRow, '_id' | 'itemId' | 'typeDesign' | 'fleetPrice' | 'wholesalePrice' | 'srp'> & {
+  balance: number
+  priceRevision: number
+}
+
+// An item's Price details. warehouses lists every warehouse; items is empty where it isn't carried.
+export interface PriceDetails {
+  item: PriceRow & { additionalDetails: string; priceRevision: number }
+  warehouses: { costCenter: CostCenter; isCurrent: boolean; items: WarehousePriceItem[] }[]
+  totalStock: number
+}
+
 export interface ItemFacets {
   categories: FacetChoice[]
   typeDesigns: FacetChoice[]
   brands: FacetChoice[]
-  addedToday: number
-  addedBy: (FacetChoice & { label: string; todayCount: number })[]
-  checked: YesNoCounts
+  // Left out when viewPricelist is the user's only permission for these choices.
+  addedToday?: number
+  addedBy?: (FacetChoice & { label: string; todayCount: number })[]
+  checked?: YesNoCounts
   // Only for users who can see stock or add transactions.
   stock?: { in: number; out: number; negative: number }
   // Only for users who can see stock details.

@@ -1,5 +1,6 @@
 import express from 'express';
 import {
+  FULL_FACETS,
   listItems,
   searchItems,
   findByItemId,
@@ -45,8 +46,8 @@ router.get('/', canViewItems, listItems);
 // The item search on Add Transaction and Reconcile.
 router.get('/search', requirePermission('addTransactions', 'reconcile'), searchItems);
 router.get('/by-item-id/:itemId', canAddTransactions, findByItemId);
-// The filter dropdown on the Items and Transactions pages.
-router.get('/facets', requirePermission('viewItems', 'addTransactions', 'viewTransactions', 'viewDailyReport'), listFacets);
+// The filter dropdown on the Items, Transactions and Pricelist pages.
+router.get('/facets', requirePermission(...FULL_FACETS, 'viewPricelist'), listFacets);
 router.get('/export', adminOnly, exportItems);
 // The Items page's item list (no stock) as Excel.
 router.get('/export/list', canViewItems, exportItemList);

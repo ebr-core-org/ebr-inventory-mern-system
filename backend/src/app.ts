@@ -17,6 +17,7 @@ import auditRoutes from './routes/audit.routes';
 import receivingRoutes from './routes/receiving.routes';
 import transferRoutes from './routes/transfers.routes';
 import reportRoutes from './routes/reports.routes';
+import pricelistRoutes from './routes/pricelist.routes';
 import dashboardRoutes from './routes/dashboard.routes';
 import { mountDocs } from './docs/mount';
 import { notFound, errorHandler } from './middleware/error';
@@ -60,6 +61,7 @@ app.use('/api/audit', auditRoutes);
 app.use('/api/receiving-reports', receivingRoutes);
 app.use('/api/transfers', transferRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/pricelist', pricelistRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 
 // The API docs (Swagger) at /api/docs. Development only.

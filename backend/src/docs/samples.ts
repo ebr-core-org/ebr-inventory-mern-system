@@ -47,6 +47,9 @@ export const item = {
   lowStockThreshold: 10,
 };
 
+// A pricelist row.
+export const priceRow = { ...itemRef, fleetPrice: 100, wholesalePrice: 110.5, srp: null, promo: 'Sample promo', fitment: 'Sample vehicle' };
+
 // The whole saved item, as saving an item or a transaction sends it back.
 export const savedItem = {
   ...item,
