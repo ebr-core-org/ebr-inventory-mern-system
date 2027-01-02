@@ -10,9 +10,9 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 
 ## Phase 1: Purchaser role and permissions
 
-- [ ] Purchaser role
-- [ ] `viewPricelist`, `editPrices` and `viewPriceHistory` permissions
-- [ ] Permissions can be ticked per account on User management
+- [x] Purchaser role
+- [x] `viewPricelist`, `editPrices` and `viewPriceHistory` permissions
+- [x] Permissions can be ticked per account on User management
 
 ## Phase 2: Price records and reading them
 
@@ -74,7 +74,7 @@ Tick a requirement when its last phase is done.
 - [ ] FR-1.12 Purchasers edit, other users only view (Phases 1, 4)
 - [ ] FR-1.13 Edit price panel (Phase 4)
 - [ ] FR-1.14 Update price saves, Cancel discards (Phase 4)
-- [ ] FR-1.15 Price details shows all prices, promo, fitment and stock with a total (Phase 3)
+- [ ] FR-1.15 Price details shows all prices, promo, fitment, and every warehouse's stock and prices, with a stock total (Phase 3)
 - [ ] FR-1.16 Price history page (Phase 5)
 - [ ] FR-1.17 Each price update adds a history record (Phase 4)
 
