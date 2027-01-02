@@ -170,7 +170,7 @@ describe('the sales role', () => {
   it('sees items and their balances, without transaction details', async () => {
     await Item.updateMany({}, { balance: 7, transactionCount: 2, lastTransactionType: 'IN', lastTransactionDate: new Date(), lastTransactionAt: new Date() });
     const sales = await createSales();
-    expect([...sales!.permissions!]).toEqual(['viewItems']);
+    expect([...sales!.permissions!]).toEqual(['viewItems', 'viewPricelist']);
 
     const res = await listItems(sales);
     expect(res.status).toBe(200);
@@ -195,6 +195,44 @@ describe('the sales role', () => {
       '/api/users',
     ]) {
       expect((await as(sales).get(path)).status, path).toBe(403);
+    }
+  });
+});
+
+describe('the purchaser role', () => {
+  // Created the way an admin does it, with the role's default permissions.
+  async function createPurchaser() {
+    const admin = await createUser({ role: 'admin', costCenters: undefined });
+    const res = await as(admin).post('/api/users', {
+      userId: 'pat',
+      name: 'Pat Purchaser',
+      password: 'password123',
+      role: 'purchaser',
+      costCenters: ['servitek'],
+    });
+    expect(res.status, res.body.message).toBe(201);
+    // Saved above (201), so it's there.
+    return (await User.findOne({ userId: 'pat' }))!;
+  }
+
+  it('starts with items, the pricelist, changing prices and price history', async () => {
+    const purchaser = await createPurchaser();
+    expect(purchaser.role).toBe('purchaser');
+    expect([...purchaser.permissions!]).toEqual(['editPrices', 'viewItems', 'viewPriceHistory', 'viewPricelist']);
+
+    const res = await listItems(purchaser);
+    expect(res.status).toBe(200);
+    expect(codes(res)).toEqual(['SERVITEK ITEM']);
+  });
+
+  it("can't change items or open anything else", async () => {
+    const purchaser = await createPurchaser();
+    const item = await Item.findOne({ costCenter: 'servitek' });
+    const fields = { category: 'TUBES', code: 'CHANGED' };
+    expect((await as(purchaser).post('/api/items', fields)).status).toBe(403);
+    expect((await as(purchaser).patch(`/api/items/${item!._id}`, fields)).status).toBe(403);
+    for (const path of ['/api/transactions', '/api/reports/daily', '/api/users']) {
+      expect((await as(purchaser).get(path)).status, path).toBe(403);
     }
   });
 });

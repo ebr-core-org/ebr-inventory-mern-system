@@ -4,7 +4,7 @@ import { COST_CENTER_VALUES } from '../config/costCenters';
 import { PERMISSION_VALUES } from '../config/permissions';
 
 const SALT_ROUNDS = 12;
-const ROLES = ['admin', 'warehouse', 'encoder', 'accounting', 'sales'];
+const ROLES = ['admin', 'warehouse', 'encoder', 'accounting', 'sales', 'purchaser'];
 
 const userSchema = new mongoose.Schema(
   {
@@ -20,7 +20,7 @@ const userSchema = new mongoose.Schema(
     },
     name: { type: String, required: true, trim: true, maxlength: 80 },
     passwordHash: { type: String, required: true, select: false },
-    // admin: everything. warehouse, encoder, accounting and sales: what `permissions` allows.
+    // admin: everything. Every other role: what `permissions` allows.
     role: { type: String, enum: ROLES, default: 'warehouse' },
     // Ticked per account by an admin, starting from the role's defaults (config/permissions.js).
     // Empty for admins, who can do everything. Missing on accounts saved before permissions.

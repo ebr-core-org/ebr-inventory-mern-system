@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Role, User } from '../api/types'
-import { PERMISSIONS, ROLE_DEFAULTS, can, canAny, permissionShortLabel, permissionsOf } from './permissions'
+import { PERMISSIONS, ROLE_DEFAULTS, can, canAny, permissionShortLabel, permissionsOf, togglePermission } from './permissions'
 
 describe('permissions', () => {
   it('lets admins do everything, whatever their permission list says', () => {
@@ -14,7 +14,7 @@ describe('permissions', () => {
   })
 
   it("uses the role's defaults for accounts saved without permissions", () => {
-    expect(permissionsOf({ role: 'encoder' })).toEqual(['viewItems', 'addItems'])
+    expect(permissionsOf({ role: 'encoder' })).toEqual(['viewItems', 'addItems', 'viewPricelist'])
     expect(can({ role: 'accounting' }, 'reconcile')).toBe(true)
     expect(can({ role: 'stranger' as Role }, 'viewItems')).toBe(false) // not a role
   })
@@ -42,5 +42,39 @@ describe('permissions', () => {
   it('has a short label for each permission', () => {
     expect(permissionShortLabel('viewDailyReport')).toBe('Daily report')
     expect(permissionShortLabel('somethingNew')).toBe('somethingNew')
+  })
+
+  it('lets purchasers view items, and view and change prices, by default', () => {
+    expect(permissionsOf({ role: 'purchaser' })).toEqual(['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory'])
+  })
+
+  it('has a short label for each price permission', () => {
+    expect(permissionShortLabel('viewPricelist')).toBe('Pricelist')
+    expect(permissionShortLabel('editPrices')).toBe('Edit prices')
+    expect(permissionShortLabel('viewPriceHistory')).toBe('Price history')
+  })
+})
+
+describe('togglePermission', () => {
+  it('ticks the pricelist along with changing prices or price history, which need it', () => {
+    expect(togglePermission(['viewItems'], 'editPrices')).toEqual(['viewItems', 'viewPricelist', 'editPrices'])
+    expect(togglePermission([], 'viewPriceHistory')).toEqual(['viewPricelist', 'viewPriceHistory'])
+  })
+
+  it("doesn't tick the pricelist twice", () => {
+    expect(togglePermission(['viewPricelist'], 'viewPriceHistory')).toEqual(['viewPricelist', 'viewPriceHistory'])
+  })
+
+  it('unticks changing prices and price history along with the pricelist', () => {
+    expect(togglePermission(['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory'], 'viewPricelist')).toEqual(['viewItems'])
+  })
+
+  it('leaves the pricelist ticked when only changing prices is unticked', () => {
+    expect(togglePermission(['viewPricelist', 'editPrices'], 'editPrices')).toEqual(['viewPricelist'])
+  })
+
+  it('ticks and unticks every other permission on its own', () => {
+    expect(togglePermission(['viewItems'], 'viewItemStock')).toEqual(['viewItems', 'viewItemStock'])
+    expect(togglePermission(['viewItems', 'viewItemStock'], 'viewItems')).toEqual(['viewItemStock'])
   })
 })

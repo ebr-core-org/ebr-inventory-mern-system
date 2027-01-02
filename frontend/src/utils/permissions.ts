@@ -2,12 +2,14 @@ import type { Permission, Role, User } from '../api/types'
 
 // What a warehouse user or encoder may do, ticked per account on User management. Admins can
 // do everything. Keep in step with backend config/permissions.js.
-// short: for User management rows and the Activity log.
+// short: for User management rows and the Activity log. requires: a permission this one is no use
+// without, ticked and unticked with it (togglePermission).
 export interface PermissionInfo {
   value: Permission
   label: string
   short: string
   hint?: string
+  requires?: Permission
 }
 
 // The fields of a user that decide what they may do.
@@ -50,6 +52,26 @@ export const PERMISSIONS: PermissionInfo[] = [
     short: 'Reconcile',
     hint: "Search an item and export its transactions to Excel",
   },
+  {
+    value: 'viewPricelist',
+    label: 'Allow user to open the Pricelist',
+    short: 'Pricelist',
+    hint: 'Also shows prices on the Items page',
+  },
+  {
+    value: 'editPrices',
+    label: 'Allow user to change prices',
+    short: 'Edit prices',
+    hint: 'Prices, promo, fitment and additional details; also ticks the Pricelist',
+    requires: 'viewPricelist',
+  },
+  {
+    value: 'viewPriceHistory',
+    label: 'Allow user to view price history',
+    short: 'Price history',
+    hint: 'Who changed a price, and when; also ticks the Pricelist',
+    requires: 'viewPricelist',
+  },
 ]
 
 // Ticked when an admin picks the role; the admin can change them after.
@@ -64,10 +86,12 @@ export const ROLE_DEFAULTS: Record<Role, Permission[]> = {
     'editItems',
     'editTransactions',
     'rollbackTransactions',
+    'viewPricelist',
   ],
-  encoder: ['viewItems', 'addItems'],
-  accounting: ['reconcile'],
-  sales: ['viewItems'],
+  encoder: ['viewItems', 'addItems', 'viewPricelist'],
+  accounting: ['reconcile', 'viewPricelist'],
+  sales: ['viewItems', 'viewPricelist'],
+  purchaser: ['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory'],
 }
 
 export const permissionsOf = (user: PermissionHolder): Permission[] => user.permissions ?? ROLE_DEFAULTS[user.role] ?? []
@@ -80,6 +104,15 @@ export function can(user: PermissionHolder | null | undefined, permission: Permi
 
 // True when the user has at least one of `permissions`.
 export const canAny = (user: PermissionHolder | null | undefined, permissions: Permission[]): boolean => permissions.some((p) => can(user, p))
+
+// The ticked permissions after clicking `permission`: ticking one also ticks what it requires, and
+// unticking one also unticks those that require it.
+export function togglePermission(value: Permission[], permission: Permission): Permission[] {
+  const requirementOf = (p: Permission) => PERMISSIONS.find((info) => info.value === p)?.requires
+  if (value.includes(permission)) return value.filter((p) => p !== permission && requirementOf(p) !== permission)
+  const required = requirementOf(permission)
+  return [...value, ...(required && !value.includes(required) ? [required] : []), permission]
+}
 
 // The Transactions page opens with either; only addTransactions can add or change entries there.
 export const TRANSACTION_VIEW_PERMISSIONS: Permission[] = ['addTransactions', 'viewTransactions']
