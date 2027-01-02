@@ -35,6 +35,19 @@ const itemFields = {
   balanceCheck: orNull(ref('BalanceCheck'), 'The "Correct balance" mark, or null.'),
   lowStockThreshold: orNull(int(), 'Low stock means `0 < balance <= lowStockThreshold`. null: no alert.'),
 };
+const price: Schema = { type: 'number', minimum: 0, description: 'Pesos.' };
+const priceFields = {
+  fleetPrice: orNull(price, 'null: not set.'),
+  wholesalePrice: orNull(price, 'Wholesale (DLP). null: not set.'),
+  srp: orNull(price, 'null: not set.'),
+};
+const priceRowFields = {
+  ...itemNameFields,
+  ...priceFields,
+  promo: str('Free text. Can be empty.'),
+  fitment: str('OE / vehicle fitment, free text. Can be empty.'),
+};
+const priceRevision = int('Goes up with every price save. 0: never saved.');
 const savedFields = { createdAt: time(), updatedAt: time(), __v: int('Mongoose version number. Ignore it.') };
 
 const entryFields = {
@@ -120,6 +133,22 @@ export const schemas: Record<string, Schema> = {
     ['lastTransactionDate', 'lastTransactionAt', 'lastTransactionType', 'createdBy', 'archivedBy'],
     'The whole item, as it is after saving.',
   ),
+
+  // ---- Pricelist ----
+  PriceRow: obj(priceRowFields),
+  PriceDetails: obj({
+    ...priceRowFields,
+    additionalDetails: str('Free text. Can be empty.'),
+    priceRevision,
+  }),
+  WarehousePrices: obj({
+    costCenter,
+    isCurrent: bool('The cost center the request works on.'),
+    items: list(
+      obj({ _id: id(), itemId: str(), typeDesign: str(), balance: int('Stock on hand now. Can be negative.'), ...priceFields, priceRevision }),
+      "The product's items there, by item ID. Empty when the warehouse doesn't carry it.",
+    ),
+  }),
 
   // ---- Transactions ----
   Entry: obj(
