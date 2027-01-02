@@ -51,3 +51,23 @@ describe('PATCH /api/users/:id name', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('PATCH /api/users/:id permissions', () => {
+  it('saves the price permissions an admin ticks, whatever the role', async () => {
+    const admin = await createUser({ role: 'admin', costCenters: undefined });
+    const user = await createUser({ role: 'warehouse', permissions: ['viewItems'] });
+    const res = await as(admin).patch(`/api/users/${user.id}`, {
+      permissions: ['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory'],
+    });
+    expect(res.status, res.body.message).toBe(200);
+    const saved = (await User.findById(user.id))!;
+    expect([...saved.permissions!]).toEqual(['editPrices', 'viewItems', 'viewPriceHistory', 'viewPricelist']);
+  });
+
+  it("doesn't let users give themselves price permissions", async () => {
+    const user = await createUser({ permissions: ['viewItems'] });
+    const res = await as(user).patch(`/api/users/${user.id}`, { permissions: ['viewItems', 'editPrices'] });
+    expect(res.status).toBe(403);
+    expect([...(await User.findById(user.id))!.permissions!]).toEqual(['viewItems']);
+  });
+});

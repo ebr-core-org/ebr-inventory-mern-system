@@ -71,7 +71,7 @@ Creates an account that can sign in at once.
         400: {
           'Something left blank': 'Enter an ID, name, and password',
           'Password too short': 'Password must be at least 8 characters',
-          'Unknown role': 'Role must be one of: admin, warehouse, encoder, accounting, sales',
+          'Unknown role': `Role must be one of: ${ROLES.join(', ')}`,
           ...badLists,
         },
         409: { 'Username taken': 'That ID is already taken' },

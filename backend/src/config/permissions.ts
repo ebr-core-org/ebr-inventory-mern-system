@@ -11,7 +11,10 @@ export type Permission =
   | 'editItems'
   | 'editTransactions'
   | 'rollbackTransactions'
-  | 'reconcile';
+  | 'reconcile'
+  | 'viewPricelist'
+  | 'editPrices'
+  | 'viewPriceHistory';
 
 export const PERMISSIONS: { value: Permission; label: string }[] = [
   { value: 'addTransactions', label: 'Allow user to add transactions' },
@@ -25,6 +28,9 @@ export const PERMISSIONS: { value: Permission; label: string }[] = [
   { value: 'editTransactions', label: 'Allow user to edit transactions' },
   { value: 'rollbackTransactions', label: 'Allow user to roll back transactions' },
   { value: 'reconcile', label: 'Allow user to reconcile items and export their transactions' },
+  { value: 'viewPricelist', label: 'Allow user to open the Pricelist and see prices on the Items page' },
+  { value: 'editPrices', label: 'Allow user to change prices, promo, fitment and additional details' },
+  { value: 'viewPriceHistory', label: 'Allow user to view price history' },
 ];
 export const PERMISSION_VALUES = PERMISSIONS.map((p) => p.value);
 
@@ -40,10 +46,12 @@ export const ROLE_DEFAULTS: Record<string, Permission[]> = {
     'editItems',
     'editTransactions',
     'rollbackTransactions',
+    'viewPricelist',
   ],
-  encoder: ['viewItems', 'addItems'],
-  accounting: ['reconcile'],
-  sales: ['viewItems'],
+  encoder: ['viewItems', 'addItems', 'viewPricelist'],
+  accounting: ['reconcile', 'viewPricelist'],
+  sales: ['viewItems', 'viewPricelist'],
+  purchaser: ['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory'],
 };
 
 export const defaultPermissions = (role: string): Permission[] => [...(ROLE_DEFAULTS[role] ?? [])];
