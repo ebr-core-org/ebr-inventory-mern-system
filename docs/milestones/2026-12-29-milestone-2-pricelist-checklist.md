@@ -7,7 +7,6 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 ## Phase 0: Preparation
 
 - [ ] Current Excel pricelist received (never commit it: this repository is public)
-- [ ] Products whose category differs between warehouses listed and corrected
 
 ## Phase 1: Purchaser role and permissions
 
@@ -17,9 +16,9 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 
 ## Phase 2: Price records and reading them
 
-- [ ] `ProductPrice` and `PriceHistory` models
+- [ ] Price fields on the `Item` model, and the `PriceHistory` model
 - [ ] `GET /api/pricelist` with search, filters and pages
-- [ ] `GET /api/pricelist/:id` with stock in every warehouse
+- [ ] `GET /api/pricelist/:id` with stock and prices in every warehouse
 
 ## Phase 3: Pricelist page and Price details panel
 
@@ -32,9 +31,10 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 
 - [ ] `PATCH /api/pricelist/:id`
 - [ ] Edit price panel
-- [ ] Price history record and Activity entry on each price update
+- [ ] Other warehouses can be ticked, and get only the changed fields
+- [ ] Price history record and Activity entry for each warehouse that changed
 - [ ] Live updates in every warehouse that carries the product
-- [ ] Message when someone else changed the price first
+- [ ] Message when someone else changed the price first, with nothing saved in any warehouse
 - [ ] Renamed items keep their price
 
 ## Phase 5: Price history
@@ -50,6 +50,7 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 ## Phase 7: First prices and release
 
 - [ ] Price import script, with a preview
+- [ ] Backup made by `delete-archived-items.ts` includes prices
 - [ ] Script that gives existing accounts `viewPricelist`
 - [ ] Speed checked with about 14,000 items
 - [ ] Checked in Chrome and Edge, light and dark
@@ -67,7 +68,7 @@ Tick a requirement when its last phase is done.
 - [ ] FR-1.6 Part of the inventory system, opened from the sidebar, same item records (Phases 2, 3)
 - [ ] FR-1.7 Pricelist columns (Phases 2, 3)
 - [ ] FR-1.8 Price on the Items page, SRP or Wholesale (DLP) (Phase 6)
-- [ ] FR-1.9 A price update also shows on the Items page (Phases 4, 6)
+- [ ] FR-1.9 A price update shows on that warehouse's Pricelist and Items pages (Phases 4, 6)
 - [ ] FR-1.10 Search and filter (Phases 2, 3)
 - [ ] FR-1.11 Pages, item count, Previous and Next (Phases 2, 3)
 - [ ] FR-1.12 Purchasers edit, other users only view (Phases 1, 4)
@@ -91,5 +92,5 @@ Tick a requirement when its last phase is done.
 
 ## Follow-ups outside the code
 
-- [ ] Update the outline: FR-1.8, FR-1.13, FR-1.15 and FR-1.16
+- [ ] Update the outline: FR-1.8, FR-1.9, FR-1.13, FR-1.15 and FR-1.16
 - [ ] Update the wireframe: Stockcard, Edit price, Price details and Price history screens
