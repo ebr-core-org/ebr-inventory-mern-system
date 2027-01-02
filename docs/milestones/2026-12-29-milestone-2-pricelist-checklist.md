@@ -6,7 +6,7 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 
 ## Phase 0: Preparation
 
-- [ ] Current Excel pricelist received (never commit it: this repository is public)
+- [x] Current Excel pricelist received (never commit it: this repository is public)
 
 ## Phase 1: Purchaser role and permissions
 
