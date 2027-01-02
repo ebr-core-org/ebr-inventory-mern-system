@@ -10,7 +10,7 @@ export type IsoDate = string
 export type CostCenter = 'warehouse-1' | 'servitek' | 'repair-shop' | 'accessory-shop' | 'carlota' | 'ryan-peddling' | 'tyrepro'
 
 // backend/src/models/User.js ROLES.
-export type Role = 'admin' | 'warehouse' | 'encoder' | 'accounting' | 'sales'
+export type Role = 'admin' | 'warehouse' | 'encoder' | 'accounting' | 'sales' | 'purchaser'
 
 // backend/src/config/permissions.js (and frontend utils/permissions.js).
 export type Permission =
@@ -25,6 +25,9 @@ export type Permission =
   | 'editTransactions'
   | 'rollbackTransactions'
   | 'reconcile'
+  | 'viewPricelist'
+  | 'editPrices'
+  | 'viewPriceHistory'
 
 // backend/src/models/Transaction.js TYPES. ADJUST is a physical count (Adjust to Count).
 export type TransactionType = 'IN' | 'OUT' | 'RESERVE' | 'ADJUST'

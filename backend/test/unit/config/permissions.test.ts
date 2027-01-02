@@ -2,7 +2,7 @@ import { createRequire } from 'node:module';
 import { describe, it, expect } from 'vitest';
 
 const require = createRequire(import.meta.url);
-const { can, defaultPermissions, isPermission, PERMISSION_VALUES } = require('../../../src/config/permissions') as typeof import('../../../src/config/permissions');
+const { can, defaultPermissions, isPermission, PERMISSION_VALUES, ROLE_DEFAULTS } = require('../../../src/config/permissions') as typeof import('../../../src/config/permissions');
 const {
   userCostCenters,
   costCenterFileName,
@@ -28,8 +28,22 @@ describe('can', () => {
     expect(can({ role: 'accounting' }, 'addItems')).toBe(false);
   });
 
-  it('lets sales view items and nothing else by default', () => {
-    expect(PERMISSION_VALUES.filter((p) => can({ role: 'sales' }, p))).toEqual(['viewItems']);
+  it('lets sales view items and the pricelist, and nothing else, by default', () => {
+    expect(PERMISSION_VALUES.filter((p) => can({ role: 'sales' }, p))).toEqual(['viewItems', 'viewPricelist']);
+  });
+
+  it('lets purchasers view items, and view and change prices, by default', () => {
+    expect(PERMISSION_VALUES.filter((p) => can({ role: 'purchaser' }, p))).toEqual(['viewItems', 'viewPricelist', 'editPrices', 'viewPriceHistory']);
+  });
+
+  it('opens the pricelist to every role, but changing prices and their history only to purchasers', () => {
+    const roles = Object.keys(ROLE_DEFAULTS).filter((role) => role !== 'admin');
+    const rolesWith = (permission: string) => roles.filter((role) => can({ role }, permission));
+    expect(rolesWith('viewPricelist')).toEqual(['warehouse', 'encoder', 'accounting', 'sales', 'purchaser']);
+    expect(rolesWith('editPrices')).toEqual(['purchaser']);
+    expect(rolesWith('viewPriceHistory')).toEqual(['purchaser']);
+    // Saved permissions win, so existing accounts don't gain the pricelist.
+    expect(can({ role: 'sales', permissions: ['viewItems'] }, 'viewPricelist')).toBe(false);
   });
 
   it('treats an empty list as no permissions, not as the defaults', () => {
@@ -42,7 +56,7 @@ describe('can', () => {
 
   it('hands out copies of the defaults', () => {
     defaultPermissions('encoder').push('reconcile');
-    expect(defaultPermissions('encoder')).toEqual(['viewItems', 'addItems']);
+    expect(defaultPermissions('encoder')).toEqual(['viewItems', 'addItems', 'viewPricelist']);
     expect(defaultPermissions('nobody')).toEqual([]);
     expect(isPermission('addItems')).toBe(true);
     expect(isPermission('deleteEverything')).toBe(false);

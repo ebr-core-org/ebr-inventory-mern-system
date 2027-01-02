@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from 'react'
-import { PERMISSIONS } from '../../utils/permissions'
+import { PERMISSIONS, togglePermission } from '../../utils/permissions'
 import type { Permission } from '../../api/types'
 import './PermissionChecklist.css'
 
@@ -13,10 +13,6 @@ interface PermissionChecklistProps {
 export default function PermissionChecklist({ value, onChange, hint }: PermissionChecklistProps) {
   const labelId = useId()
 
-  function toggle(permission: Permission) {
-    onChange(value.includes(permission) ? value.filter((p) => p !== permission) : [...value, permission])
-  }
-
   return (
     <div className="field" role="group" aria-labelledby={labelId}>
       <span id={labelId} className="field-label">
@@ -25,7 +21,7 @@ export default function PermissionChecklist({ value, onChange, hint }: Permissio
       <div className="permission-list">
         {PERMISSIONS.map((p) => (
           <label key={p.value} className="permission-option">
-            <input type="checkbox" checked={value.includes(p.value)} onChange={() => toggle(p.value)} />
+            <input type="checkbox" checked={value.includes(p.value)} onChange={() => onChange(togglePermission(value, p.value))} />
             <span>
               {p.label}
               {p.hint && <span className="permission-hint">{p.hint}</span>}

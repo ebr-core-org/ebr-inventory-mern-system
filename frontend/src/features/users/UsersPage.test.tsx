@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { http, HttpResponse } from 'msw'
 import { MemoryRouter } from 'react-router-dom'
@@ -88,6 +88,36 @@ it('shows the new permissions after they are saved', async () => {
   // Opening the user again starts from what was saved.
   await user.click(await graceRow())
   expect(itemsCheckbox()).not.toBeChecked()
+})
+
+it('ticks the pricelist along with changing prices, and saves both', async () => {
+  const user = userEvent.setup()
+  await user.click(await graceRow())
+  expect(screen.getByRole('checkbox', { name: /^Allow user to open the Pricelist/ })).not.toBeChecked()
+  await user.click(screen.getByRole('checkbox', { name: /^Allow user to change prices/ }))
+  expect(screen.getByRole('checkbox', { name: /^Allow user to open the Pricelist/ })).toBeChecked()
+  await user.click(screen.getByRole('button', { name: 'Save changes' }))
+
+  expect(patched).toEqual([{ permissions: ['addTransactions', 'viewItems', 'viewPricelist', 'editPrices'] }])
+  expect(await within(await graceRow()).findByText('Add transactions, Items page, Pricelist, Edit prices')).toBeInTheDocument()
+})
+
+it('names the Purchaser role, in the table and in Edit user', async () => {
+  cleanup() // the page opened before each test has no purchaser
+  const pat: User = { ...grace, _id: 'u3', userId: 'pat', name: 'Pat', role: 'purchaser', permissions: ['viewItems', 'viewPricelist', 'editPrices'] }
+  server.use(http.get('/api/users', () => HttpResponse.json({ users: [pat] })))
+  render(
+    <AuthContext.Provider value={{ user: admin, isLoading: false } as AuthValue}>
+      <MemoryRouter>
+        <UsersPage />
+      </MemoryRouter>
+    </AuthContext.Provider>,
+  )
+  const row = await screen.findByRole('row', { name: 'Pat, edit user' })
+  expect(within(row).getByText('Purchaser')).toBeInTheDocument()
+
+  await userEvent.setup().click(row)
+  expect(screen.getByRole('textbox', { name: 'Role' })).toHaveValue('Purchaser')
 })
 
 it("renames a user and shows the new name in the table", async () => {
