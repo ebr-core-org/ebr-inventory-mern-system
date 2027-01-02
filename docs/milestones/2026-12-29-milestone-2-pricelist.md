@@ -1,7 +1,7 @@
 # Milestone 2: Pricelist
 
 **Planned:** December 29, 2026
-**Status:** Not started
+**Status:** In progress. Phase 1 is done (PR #135)
 **Starting point:** `staging` at `ba055df`
 
 This milestone adds a pricelist to the EBR Inventory System: fleet price, wholesale price and SRP
@@ -93,11 +93,16 @@ No app code.
 
 Admins can do everything, and can tick these for any account. The Purchaser role also gets `viewItems`.
 
-- **Code:** `config/permissions.ts` and `models/User.ts` in the backend; `utils/permissions.ts`,
-  `utils/roles.ts` and `api/types.ts` in the frontend.
+- **Automatic ticking:** on Create user and Edit user, ticking `editPrices` or `viewPriceHistory` also
+  ticks `viewPricelist`, which both need. Unticking `viewPricelist` unticks both. This is only on the
+  screen: the API saves the permissions it is sent.
+- **Existing accounts:** they keep their saved permissions, so they get `viewPricelist` in Phase 7. A
+  role can't be changed later: to make an existing user a purchaser, tick the permissions.
+- **Code:** `config/permissions.ts` and `models/User.ts` in the backend; `utils/permissions.ts`
+  (`togglePermission`), `utils/roles.ts`, `api/types.ts` and `features/users/` in the frontend.
 - **Tests:** `contract.test.ts` already fails when the two sides differ.
-- **Needs approval:** `permissions.test.ts` in both apps states the exact defaults of the Sales and
-  Encoder roles, which change here. A person must add the `test-change-approved` label.
+- **Needed approval:** `permissions.test.ts` in both apps and `authz.test.ts` state the exact defaults of
+  the Sales and Encoder roles, which changed here (`test-change-approved` label).
 
 ## Phase 2: Price records and reading them
 
