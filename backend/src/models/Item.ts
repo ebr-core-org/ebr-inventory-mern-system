@@ -76,6 +76,8 @@ const normalizeBrand = (value: unknown) => {
   return BRAND_ALIASES[brand] ?? brand;
 };
 
+const priceField = (label: string) => ({ type: Number, min: [0, `${label} must be 0 or more`] as [number, string], select: false });
+
 const itemSchema = new mongoose.Schema(
   {
     // The cost center the item (and so its ledger) belongs to. Set when the item is added; never changes.
@@ -127,6 +129,18 @@ const itemSchema = new mongoose.Schema(
       ),
       default: null,
     },
+
+    // The pricelist: this warehouse's own prices, in pesos. Empty means not set; 0 is a real price.
+    // Hidden, so only code that checks viewPricelist reads them: select them by name. Aggregations
+    // don't hide them: list the fields there. No defaults: a new item would send them back.
+    fleetPrice: priceField('Fleet price'),
+    wholesalePrice: priceField('Wholesale price'),
+    srp: priceField('SRP'),
+    promo: { type: String, maxlength: 200, select: false },
+    fitment: { type: String, maxlength: 500, select: false }, // OE / vehicle fitment
+    additionalDetails: { type: String, maxlength: 1000, select: false },
+    // Goes up with every price save, to notice two people editing at once. Missing counts as 0.
+    priceRevision: { type: Number, select: false },
 
     createdBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
 

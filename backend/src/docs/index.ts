@@ -8,6 +8,7 @@ import { dashboardPaths } from './dashboard.docs';
 import { eventsPaths } from './events.docs';
 import { healthPaths } from './health.docs';
 import { itemsPaths } from './items.docs';
+import { pricelistPaths } from './pricelist.docs';
 import { receivingPaths } from './receiving.docs';
 import { reportsPaths } from './reports.docs';
 import { transactionsPaths } from './transactions.docs';
@@ -106,6 +107,7 @@ const paths: Paths = {
   ...receivingPaths,
   ...transfersPaths,
   ...reportsPaths,
+  ...pricelistPaths,
   ...dashboardPaths,
   ...auditPaths,
   ...eventsPaths,
@@ -122,6 +124,7 @@ export const openApiDocument = {
     { name: 'Sign-in', description: 'Sign in, sign out and who is signed in.' },
     { name: 'Users', description: 'User management. Admins only.' },
     { name: 'Items', description: 'The Items page: list, add, edit, archive, import and export.' },
+    { name: 'Pricelist', description: "Each cost center's prices for its items." },
     { name: 'Transactions', description: 'Stock in and out, reservations, corrections and physical counts.' },
     { name: 'Slips', description: 'Receiving reports (BRR) and Batch Out slips: several items saved at once.' },
     { name: 'Transfers', description: 'Move stock between two cost centers.' },

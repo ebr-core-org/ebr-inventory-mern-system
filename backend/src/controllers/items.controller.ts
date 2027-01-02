@@ -178,6 +178,10 @@ export async function listBrands(req: Request, res: Response) {
   res.json({ brands });
 }
 
+// Who gets every filter choice. viewPricelist alone opens the facets too, but only the ones the
+// Pricelist filters by: no staff names or balance checks.
+export const FULL_FACETS = ['viewItems', 'addTransactions', 'viewTransactions', 'viewDailyReport'];
+
 // GET /api/items/facets — choices and counts for the filter dropdown. ?warehouses=all counts every
 // cost center the user may open (All Warehouses Balance), not just the one on screen.
 export async function listFacets(req: Request, res: Response) {
@@ -243,9 +247,11 @@ export async function listFacets(req: Request, res: Response) {
     typeDesigns: facets.typeDesigns,
     // "No brand" first, so it's always shown above "Show all".
     brands: [{ value: NO_BRAND, label: 'No brand', count: facets.noBrand[0]?.count ?? 0 }, ...facets.brands],
-    addedToday: facets.addedToday[0]?.count ?? 0,
-    addedBy,
-    checked: { yes: facets.checked[0]?.yes ?? 0, no: (facets.checked[0]?.total ?? 0) - (facets.checked[0]?.yes ?? 0) },
+    ...(FULL_FACETS.some((permission) => can(req.user, permission)) && {
+      addedToday: facets.addedToday[0]?.count ?? 0,
+      addedBy,
+      checked: { yes: facets.checked[0]?.yes ?? 0, no: (facets.checked[0]?.total ?? 0) - (facets.checked[0]?.yes ?? 0) },
+    }),
     ...((can(req.user, 'viewItemStock') || can(req.user, 'addTransactions')) && { stock: facets.stock[0] ?? { in: 0, out: 0, negative: 0 } }),
     ...(can(req.user, 'viewItemStock') && {
       transacted: {

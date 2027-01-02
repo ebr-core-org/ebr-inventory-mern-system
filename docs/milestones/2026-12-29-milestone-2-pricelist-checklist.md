@@ -16,9 +16,9 @@ The FR and NFR numbers here are the Pricelist outline's, not milestone 1's.
 
 ## Phase 2: Price records and reading them
 
-- [ ] Price fields on the `Item` model, and the `PriceHistory` model
-- [ ] `GET /api/pricelist` with search, filters and pages
-- [ ] `GET /api/pricelist/:id` with stock and prices in every warehouse
+- [x] Price fields on the `Item` model, and the `PriceHistory` model
+- [x] `GET /api/pricelist` with search, filters and pages
+- [x] `GET /api/pricelist/:id` with stock and prices in every warehouse
 
 ## Phase 3: Pricelist page and Price details panel
 
